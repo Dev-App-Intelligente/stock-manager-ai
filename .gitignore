@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Tests / cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Artefacts modèles
+artifacts/
+
+# Données
+data/raw/
+data/processed/
+
+# Environnement
+.env
+
+# IDE
+.vscode/
+.idea/
