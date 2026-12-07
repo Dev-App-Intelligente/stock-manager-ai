@@ -1,0 +1,2 @@
+product_id,model,status,n_train,n_test,test_mae,test_rmse,test_mape,test_wape
+P001,exp_smoothing,ok,340,30,1.669062335185885,2.1637306949532724,6.192911240834134,5.653556178674676

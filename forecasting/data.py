@@ -1,0 +1,93 @@
+"""Préparation des séries temporelles — frontière entre M2 (data) et M3 (forecasting).
+
+Contrat d'entrée (une ligne par produit et par date) :
+    product_id : identifiant du produit
+    date       : date (ISO)
+    demand     : quantité demandée (>= 0)
+
+Ce module ne contient aucune logique de modèle : uniquement de la
+normalisation de données, pour rester simple et testable.
+"""
+
+from __future__ import annotations
+
+import warnings
+from typing import Optional
+
+import pandas as pd
+
+REQUIRED_COLUMNS = ("product_id", "date", "demand")
+
+
+def prepare_series(
+    df: pd.DataFrame,
+    product_id: Optional[object] = None,
+    date_col: str = "date",
+    value_col: str = "demand",
+    freq: str = "D",
+) -> pd.Series:
+    """Retourne une série temporelle propre pour un produit.
+
+    Étapes :
+        1. vérification des colonnes du contrat M2 ;
+        2. filtrage du produit demandé ;
+        3. dédoublonnage + tri chronologique ;
+        4. réindexation sur la fréquence cible (un jour sans vente vaut 0).
+
+    Args:
+        df: DataFrame contenant au moins ``product_id``, ``date`` et ``demand``.
+        product_id: produit à extraire (``None`` = ne pas filtrer).
+        date_col: nom de la colonne de date.
+        value_col: nom de la colonne de demande.
+        freq: fréquence cible (``"D"``, ``"W"``, ``"MS"``).
+
+    Raises:
+        ValueError: si une colonne du contrat manque ou si la série est vide.
+    """
+    missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
+    if missing:
+        raise ValueError(f"Colonnes manquantes dans le contrat M2 : {missing}")
+
+    data = df if product_id is None else df[df["product_id"] == product_id]
+    if data.empty:
+        raise ValueError(f"Aucune donnée pour product_id={product_id!r}")
+
+    series = (
+        data[[date_col, value_col]]
+        .assign(**{date_col: lambda frame: pd.to_datetime(frame[date_col])})
+        .drop_duplicates(subset=[date_col], keep="last")
+        .sort_values(date_col)
+        .set_index(date_col)[value_col]
+        .astype(float)
+    )
+
+    # Réindexation : les dates absentes représentent une demande nulle.
+    series = series.asfreq(freq).fillna(0.0)
+    series.index.name = "date"
+    return series
+
+
+def infer_frequency(index: pd.DatetimeIndex, default: str = "D") -> str:
+    """Déduit la fréquence d'une série (fallback : journalier)."""
+    if len(index) < 3:
+        return default
+
+    with warnings.catch_warnings():
+        # pandas 3/4 : le type de retour de infer_freq est en transition.
+        warnings.simplefilter("ignore")
+        frequency = pd.infer_freq(pd.DatetimeIndex(index))
+
+    if frequency is None:
+        return default
+    # Compatible str (pandas < 4) et BaseOffset (pandas >= 4).
+    return getattr(frequency, "freqstr", str(frequency))
+
+
+def future_index(last_date, horizon: int, freq: str = "D") -> pd.DatetimeIndex:
+    """Construit l'index des ``horizon`` dates futures après ``last_date``."""
+    offset = pd.tseries.frequencies.to_offset(freq)
+    return pd.date_range(
+        start=pd.Timestamp(last_date) + offset,
+        periods=horizon,
+        freq=offset,
+    )

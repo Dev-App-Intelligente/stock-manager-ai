@@ -1,5 +1,10 @@
 # README v1 — dev-project-M3
 
+> ⚠️ **Document historique (v1).** Le dépôt a été simplifié depuis :
+> `config.py` et `utils.py` ont été supprimés, `results/` a été ajouté et
+> l'arborescence a été allégée. **Les exemples de code ci-dessous ne sont
+> plus à jour** ; voir **`README.md`** pour l'état courant.
+
 > **Projet 09 — Assistant intelligent de gestion des stocks**
 > **Module M3 — Demand Forecasting & Predictive Analytics**
 > Membre 3 : **MOUSSA LAACHIRI Alae**

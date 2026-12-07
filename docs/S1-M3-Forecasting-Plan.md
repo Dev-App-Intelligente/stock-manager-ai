@@ -1,5 +1,9 @@
 # S1 — Plan d'implémentation M3 (Demand Forecasting)
 
+> ⚠️ **Plan initial.** L'arborescence a été simplifiée lors du refactor
+> (`config.py` et `utils.py` supprimés, `results/` ajouté). Voir
+> **`README.md`** pour la structure effective du dépôt.
+
 > **Projet 09 — Assistant intelligent de gestion des stocks**
 > **Membre 3 — MOUSSA LAACHIRI Alae**
 > Module : Demand Forecasting & Predictive Analytics · Time Series · ML · Évaluation · Prévisions

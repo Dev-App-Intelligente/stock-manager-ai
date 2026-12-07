@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
+from scipy.stats import norm
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
+from forecasting.data import infer_frequency
 from forecasting.models.base import ForecastModel, ForecastOutput
-from forecasting.utils import infer_frequency
 
 
 class ExponentialSmoothingModel(ForecastModel):
@@ -43,12 +45,18 @@ class ExponentialSmoothingModel(ForecastModel):
         return self
 
     def predict(self, horizon: int, alpha: float = 0.05) -> ForecastOutput:
-        fc = self.model_.get_forecast(horizon)
-        ci = fc.conf_int(alpha=alpha)
+        # Holt-Winters n'expose pas d'intervalle natif dans statsmodels :
+        # approximation classique à partir de l'écart-type des résidus,
+        # avec une incertitude qui croît en sqrt(h).
+        mean = self.model_.forecast(horizon)
+        sigma = float(np.nanstd(np.asarray(self.model_.resid, dtype=float)))
+        z_value = float(norm.ppf(1 - alpha / 2))
+        margin = z_value * sigma * np.sqrt(np.arange(1, horizon + 1))
+        index = mean.index
         return ForecastOutput(
-            mean=fc.predicted_mean,
-            lower=ci.iloc[:, 0],
-            upper=ci.iloc[:, 1],
+            mean=mean,
+            lower=pd.Series(mean.to_numpy() - margin, index=index),
+            upper=pd.Series(mean.to_numpy() + margin, index=index),
             model_name=self.name,
         )
 

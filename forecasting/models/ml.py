@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 
+from forecasting.data import future_index, infer_frequency
 from forecasting.models.base import ForecastModel, ForecastOutput
-from forecasting.utils import future_index, infer_frequency
 
 DEFAULT_LAGS = (1, 2, 3, 7, 14, 28)
 DEFAULT_ROLLING = (7, 14)

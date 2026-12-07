@@ -3,8 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from forecasting.data import future_index, infer_frequency
 from forecasting.models.base import ForecastModel, ForecastOutput
-from forecasting.utils import future_index, infer_frequency
 
 
 class _ConstantBaseline(ForecastModel):

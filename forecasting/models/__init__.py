@@ -1,5 +1,6 @@
-"""Modèles de prévision (interface commune dans `base`)."""
+"""Modèles de prévision.
 
-from forecasting.models.base import ForecastModel, ForecastOutput
-
-__all__ = ["ForecastModel", "ForecastOutput"]
+L'interface commune ``ForecastModel`` se trouve dans ``base.py`` :
+    - ``statistical.py`` : lissage exponentiel et SARIMA ;
+    - ``ml.py``          : Random Forest et Gradient Boosting.
+"""
