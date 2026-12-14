@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Configuration et secrets locaux
+.env
+.env.*
+!.env.example
+
+# Outils / sorties locales
+.pytest_cache/
+.streamlit/secrets.toml
+*.log

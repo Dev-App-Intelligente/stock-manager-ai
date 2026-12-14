@@ -1,0 +1,57 @@
+/* Thème partagé — Stock Manager AI */
+:root {
+  --ink: #17263c;
+  --muted: #718096;
+  --navy: #14243a;
+  --teal: #19a896;
+  --line: #e7edf4;
+  --surface: #ffffff;
+}
+
+.stApp { background: #f5f7fb; color: var(--ink); }
+[data-testid="stHeader"] { background: rgba(245, 247, 251, .88); }
+[data-testid="stMainBlockContainer"] { padding-top: 2rem; max-width: 1440px; }
+[data-testid="stSidebar"] { background: var(--navy); }
+[data-testid="stSidebar"] * { color: #e7eef8; }
+[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,.14); }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #b8c7da; }
+
+.page-hero { margin: .25rem 0 1.55rem; }
+.page-eyebrow { color: #148d7e; font-size: .74rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; margin-bottom: .45rem; }
+.page-title { color: var(--ink); font-size: 2rem; font-weight: 750; letter-spacing: -.045em; line-height: 1.15; margin: 0; }
+.page-subtitle { color: var(--muted); font-size: .98rem; margin-top: .55rem; }
+.connection-pill { display: inline-flex; align-items: center; gap: .45rem; color: #087a67; background: #e6f6f2; border: 1px solid #c8eee5; border-radius: 999px; padding: .38rem .75rem; font-size: .8rem; font-weight: 650; }
+
+[data-testid="stMetric"] { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.05rem 1.15rem; box-shadow: 0 3px 14px rgba(25, 45, 75, .035); }
+[data-testid="stMetricLabel"] { color: var(--muted); font-size: .83rem; font-weight: 600; }
+[data-testid="stMetricValue"] { color: var(--ink); font-size: 1.7rem; font-weight: 730; }
+
+[data-testid="stVerticalBlockBorderWrapper"] { background: var(--surface); border-color: var(--line); border-radius: 14px; }
+[data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+[data-testid="stTextInput"] input, [data-testid="stSelectbox"] [data-baseweb="select"] > div { border-radius: 9px; }
+div.stButton > button { border-radius: 9px; border: 1px solid rgba(255,255,255,.22); font-weight: 650; }
+.section-heading { color: var(--ink); font-size: 1.08rem; font-weight: 720; letter-spacing: -.02em; margin-bottom: .2rem; }
+.section-caption { color: var(--muted); font-size: .87rem; margin-bottom: .8rem; }
+.dashboard-topbar { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .82rem; }
+.dashboard-toolbar { margin-bottom: 1.15rem; }
+.panel-title { color: var(--ink); font-size: 1.02rem; font-weight: 720; margin-bottom: .15rem; }
+.panel-subtitle { color: var(--muted); font-size: .8rem; margin-bottom: .9rem; }
+.profile-chip { display: inline-flex; align-items: center; gap: .55rem; color: var(--ink); font-size: .82rem; font-weight: 650; white-space: nowrap; }
+.profile-avatar { display: inline-flex; width: 2rem; height: 2rem; align-items: center; justify-content: center; border-radius: 50%; background: #e8eef8; color: var(--navy); font-size: .75rem; font-weight: 800; }
+.alert-count { display: inline-block; border-radius: 999px; background: #fff1ed; color: #b94e36; padding: .25rem .55rem; font-size: .76rem; font-weight: 700; }
+.brand-lockup { display: flex; align-items: center; gap: .65rem; color: #f4f7fb; font-size: 1rem; font-weight: 700; letter-spacing: -.02em; }
+.brand-symbol { display: inline-flex; width: 2rem; height: 2rem; align-items: center; justify-content: center; border-radius: 9px; background: #1d78b5; color: #fff; padding: .3rem; }
+.brand-symbol svg { display: block; width: 100%; height: 100%; }
+.notification-icon { display: inline-flex; width: 1.15rem; height: 1.15rem; align-items: center; color: #53657c; vertical-align: middle; }
+.notification-icon svg { display: block; width: 100%; height: 100%; }
+.refresh-icon { display: inline-flex; width: 1rem; height: 1rem; align-items: center; color: #b8c7da; }
+.refresh-icon svg { display: block; width: 100%; height: 100%; }
+[data-testid="stMetric"] { min-height: 118px; }
+[data-testid="stMetricDelta"] { font-size: .76rem; }
+[data-testid="stVerticalBlockBorderWrapper"] { padding: .15rem; }
+[data-testid="stDataFrame"] { background: #fff; }
+
+@media (max-width: 700px) {
+  [data-testid="stMainBlockContainer"] { padding: 1.2rem 1rem; }
+  .page-title { font-size: 1.65rem; }
+}

@@ -1,1 +1,35 @@
-# stock-manager-ai
+# Stock Manager AI — Application & intégration
+
+Branche de travail de Taha El RHAYYATE (M5) : interface Streamlit, client d'API et intégration progressive des modules.
+
+## Structure
+
+```text
+frontend/
+├── Home.py                 # Tableau de bord
+├── pages/                  # Écrans Streamlit
+└── services/api_client.py  # Communication avec FastAPI
+```
+
+Le backend M1 fourni par Rania est actuellement utilisé comme référence externe ; il n'est pas copié dans cette branche. Le frontend s'appuie sur son contrat documenté : `/health`, `/produits`, `/stock/resume` et `/stock/etat`.
+
+## Démarrer l'interface
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r frontend/requirements.txt
+$env:STOCK_API_URL = "http://localhost:8000"
+streamlit run frontend/Home.py
+```
+
+Le backend FastAPI doit être lancé séparément sur l'adresse configurée par `STOCK_API_URL`.
+Les pages Alertes et Recommandations utilisent temporairement l'API de démonstration M4, configurée par `M4_API_URL` (par défaut `http://localhost:8001`). Ses CSV ne sont pas encore synchronisés avec PostgreSQL M1.
+
+## Configuration
+
+Copier `.env.example` en `.env` pour documenter localement l'adresse de l'API. Ne jamais committer `.env` ni les secrets.
+
+## Travail Git
+
+Les changements sont développés sur une branche dédiée, testés, puis proposés par Pull Request. Les documents de référence personnels ne font pas partie du dépôt.
