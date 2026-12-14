@@ -1,0 +1,9 @@
+id,reference,designation,category,supplier_id,supplier_name,unit_price,lead_time_days,lead_time_std_days,current_stock,on_order_qty,max_stock,ordering_cost,holding_rate,service_level,min_order_qty,pack_size,active
+P-001,CIM-50,Ciment 50 kg,Materiaux,S1,Cimenterie Atlas,75.00,7,0,400,0,900,60,0.20,0.95,50,10,true
+P-002,PER-18V,Perceuse sans fil 18V,Outillage,S2,Outillage Maroc,450.00,10,0,0,0,,60,0.20,0.95,5,1,true
+P-003,PEI-5L,Peinture blanche 5 L,Peinture,S1,Cimenterie Atlas,85.00,7,0,45,20,,60,0.20,0.95,12,6,true
+P-004,VIS-4X40,Vis 4x40 (boite de 200),Quincaillerie,S3,Quincaillerie Duval,35.00,15,0,900,0,,60,0.20,0.95,20,20,true
+P-005,MAR-500,Marteau 500 g,Outillage,S2,Outillage Maroc,120.00,10,0,12,0,,60,0.20,0.95,4,1,true
+P-006,SCI-JS,Scie sauteuse (nouveau produit),Outillage,S2,Outillage Maroc,620.00,14,0,10,0,,60,0.20,0.95,2,1,true
+P-007,TOU-PLAT,Tournevis plat 100 mm,Outillage,S1,Cimenterie Atlas,40.00,5,0,105,0,,60,0.20,0.95,10,5,true
+P-008,RAB-OLD,Rabot ancien modele,Outillage,S3,Quincaillerie Duval,380.00,20,0,40,0,,60,0.20,0.95,1,1,true
