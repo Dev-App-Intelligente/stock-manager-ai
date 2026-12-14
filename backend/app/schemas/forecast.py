@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
 class ForecastGenerateRequest(BaseModel):
-    product_ids: Optional[list[str]] = Field(
+    product_ids: list[str] | None = Field(
         default=None, description="None = tout le catalogue"
     )
     horizon: int = Field(default=30, ge=1, le=365)
@@ -19,8 +19,8 @@ class ForecastGenerateRequest(BaseModel):
 class ForecastPoint(BaseModel):
     date_prevue: date
     quantite_prevue: float = Field(ge=0.0)
-    borne_inf: Optional[float] = None
-    borne_sup: Optional[float] = None
+    borne_inf: float | None = None
+    borne_sup: float | None = None
 
 
 class ProductForecast(BaseModel):
@@ -42,7 +42,7 @@ class ForecastMetrics(BaseModel):
     modele: str
     mae: float
     rmse: float
-    mape: Optional[float] = None
+    mape: float | None = None
     wape: float
     n_train: int
     n_test: int

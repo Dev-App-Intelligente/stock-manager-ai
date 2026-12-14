@@ -1,13 +1,15 @@
 """Entraînement, comparaison et sélection des modèles de prévision (M3.2 → M3.8).
 
 Pipeline pour un produit :
-    1. découpage chronologique train / validation / test ;
-    2. entraînement de tous les modèles candidats ;
-    3. évaluation sur la validation (MAE, RMSE, MAPE, WAPE) ;
-    4. sélection du meilleur modèle (WAPE puis MAE) ;
-    5. évaluation finale sur le test ;
-    6. réentraînement sur tout l'historique ;
-    7. sauvegarde du modèle et des métriques.
+    1. séparation d'un jeu de test final (les derniers jours observés) ;
+    2. validation **walk-forward** sur l'historique restant (ou holdout simple
+       si l'historique est trop court) ;
+    3. entraînement de tous les modèles candidats ;
+    4. évaluation MAE / RMSE / MAPE / WAPE ;
+    5. sélection du meilleur modèle (WAPE puis MAE) ;
+    6. évaluation finale sur le test ;
+    7. réentraînement sur tout l'historique ;
+    8. sauvegarde du modèle et des métriques.
 
 ``train_all`` applique ce pipeline à tout le catalogue et persiste les
 résultats dans ``results/metrics.csv`` et ``results/model_comparison.csv``.
@@ -15,18 +17,26 @@ résultats dans ``results/metrics.csv`` et ``results/model_comparison.csv``.
 
 from __future__ import annotations
 
+import argparse
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from forecasting import evaluation
-from forecasting.baseline import MovingAverageModel, NaiveModel, SeasonalNaiveModel
-from forecasting.data import prepare_series
+from forecasting.baseline import (
+    CrostonModel,
+    MovingAverageModel,
+    NaiveModel,
+    SeasonalNaiveModel,
+)
+from forecasting.data import EXOG_COLUMNS, prepare_exog, prepare_series
 from forecasting.models.base import ForecastModel
 from forecasting.models.ml import GradientBoostingModel, RandomForestModel
 from forecasting.models.statistical import ExponentialSmoothingModel, SarimaModel
@@ -38,13 +48,18 @@ class TrainConfig:
 
     freq: str = "D"
     season_length: int = 7
-    validation_size: int = 30
     test_size: int = 30
+    validation_size: int = 30
+    walk_forward_folds: int = 3
+    walk_forward_horizon: int = 30
     ma_window: int = 7
     alpha: float = 0.05
     random_state: int = 42
     primary_metric: str = "wape"
     tie_breaker: str = "mae"
+    sarima_auto: bool = False
+    drop_stockouts: bool = False
+    exog_columns: Sequence[str] = EXOG_COLUMNS
     artifacts_dir: Path = Path("artifacts/forecasting")
     results_dir: Path = Path("results")
 
@@ -59,6 +74,7 @@ class TrainingResult:
     test: dict[str, float]
     n_train: int
     n_test: int
+    strategy: str
     comparison: pd.DataFrame
     metadata: dict[str, Any]
 
@@ -68,6 +84,7 @@ class TrainingResult:
             "product_id": self.product_id,
             "model": self.model,
             "status": "ok",
+            "selection_strategy": self.strategy,
             "n_train": self.n_train,
             "n_test": self.n_test,
             **{f"test_{key}": value for key, value in self.test.items()},
@@ -86,7 +103,8 @@ def build_candidates(y: pd.Series, config: TrainConfig) -> dict[str, ForecastMod
     """Construit les modèles candidats applicables à la série.
 
     Chaque modèle déclare sa propre condition ``supports`` : les modèles qui
-    ne peuvent pas s'entraîner sur une série trop courte sont écartés.
+    ne peuvent pas s'entraîner sur une série trop courte, ou Croston sur une
+    demande régulière, sont écartés automatiquement.
     """
     candidates: dict[str, ForecastModel] = {
         "naive": NaiveModel(),
@@ -96,7 +114,11 @@ def build_candidates(y: pd.Series, config: TrainConfig) -> dict[str, ForecastMod
         "exp_smoothing": ExponentialSmoothingModel(
             seasonal_periods=config.season_length
         ),
-        "sarima": SarimaModel(seasonal_order=(0, 1, 1, config.season_length)),
+        "sarima": SarimaModel(
+            seasonal_order=(0, 1, 1, config.season_length),
+            auto=config.sarima_auto,
+        ),
+        "croston": CrostonModel(),
         "random_forest": RandomForestModel(random_state=config.random_state),
         "gradient_boosting": GradientBoostingModel(random_state=config.random_state),
     }
@@ -105,35 +127,142 @@ def build_candidates(y: pd.Series, config: TrainConfig) -> dict[str, ForecastMod
     }
 
 
+def _exog_slice(
+    exog: pd.DataFrame | None, index: pd.Index
+) -> pd.DataFrame | None:
+    """Aligne les variables externes sur un sous-ensemble de dates."""
+    if exog is None:
+        return None
+    return exog.reindex(index)
+
+
 def _score(
-    model: ForecastModel, train: pd.Series, truth: pd.Series, alpha: float
+    model: ForecastModel,
+    y_train: pd.Series,
+    exog_train: pd.DataFrame | None,
+    y_truth: pd.Series,
+    exog_truth: pd.DataFrame | None,
+    alpha: float,
 ) -> dict[str, float]:
     """Entraîne un modèle puis l'évalue sur des données postérieures."""
-    model.fit(train)
-    predictions = model.predict(len(truth), alpha=alpha).mean
-    return evaluation.evaluate_forecast(truth.to_numpy(), predictions.to_numpy())
+    model.fit(y_train.dropna(), exog_train)
+    output = model.predict(len(y_truth), alpha=alpha, future_exog=exog_truth)
 
-
-def train_product(series: pd.Series, config: TrainConfig | None = None) -> TrainingResult:
-    """Entraîne, compare et sélectionne le meilleur modèle pour un produit."""
-    config = config or TrainConfig()
-    y = series.astype(float).dropna()
-
-    train, validation, test = evaluation.chronological_split(
-        y, config.validation_size, config.test_size
+    predictions = output.mean.reindex(y_truth.index)
+    valid = y_truth.notna() & predictions.notna()
+    if not valid.any():
+        raise ValueError("Aucune prédiction alignée avec la vérité")
+    return evaluation.evaluate_forecast(
+        y_truth[valid].to_numpy(), predictions[valid].to_numpy()
     )
 
-    # 1) Comparaison des candidats sur la validation.
+
+def _walk_forward_score(
+    model: ForecastModel,
+    y: pd.Series,
+    exog: pd.DataFrame | None,
+    config: TrainConfig,
+) -> dict[str, float] | None:
+    """Score moyen sur plusieurs fenêtres glissantes chronologiques."""
+    if config.walk_forward_folds < 2:
+        return None
+    try:
+        splits = list(
+            evaluation.walk_forward_splits(
+                y,
+                n_splits=config.walk_forward_folds,
+                horizon=config.walk_forward_horizon,
+            )
+        )
+    except ValueError:
+        return None
+
+    scores: list[dict[str, float]] = []
+    for train_part, validation_part in splits:
+        try:
+            scores.append(
+                _score(
+                    model,
+                    train_part,
+                    _exog_slice(exog, train_part.index),
+                    validation_part,
+                    _exog_slice(exog, validation_part.index),
+                    config.alpha,
+                )
+            )
+        except Exception:
+            return None
+
+    return {
+        key: float(np.nanmean([score[key] for score in scores]))
+        for key in evaluation.METRIC_KEYS
+    }
+
+
+def _holdout_score(
+    model: ForecastModel,
+    y: pd.Series,
+    exog: pd.DataFrame | None,
+    config: TrainConfig,
+) -> dict[str, float] | None:
+    """Score de secours sur un unique découpage train/validation."""
+    if len(y) <= config.validation_size + 1:
+        return None
+    train_part = y.iloc[: -config.validation_size]
+    validation_part = y.iloc[-config.validation_size :]
+    try:
+        return _score(
+            model,
+            train_part,
+            _exog_slice(exog, train_part.index),
+            validation_part,
+            _exog_slice(exog, validation_part.index),
+            config.alpha,
+        )
+    except Exception:
+        return None
+
+
+def train_product(
+    series: pd.Series,
+    exog: pd.DataFrame | None = None,
+    config: TrainConfig | None = None,
+) -> TrainingResult:
+    """Entraîne, compare et sélectionne le meilleur modèle pour un produit."""
+    config = config or TrainConfig()
+    y = series.astype(float)
+    clean = y.dropna()
+
+    if len(clean) <= config.test_size + 10:
+        raise ValueError(
+            f"Historique insuffisant ({len(clean)}) pour test_size={config.test_size}"
+        )
+
+    # Sur une demande très intermittente, les erreurs relatives (MAPE/WAPE)
+    # explosent : on sélectionne alors sur la MAE, plus stable.
+    zero_ratio = float((clean == 0).mean()) if len(clean) else 0.0
+    primary_metric = "mae" if zero_ratio > 0.5 else config.primary_metric
+
+    # 1) Le test final est la partie la plus récente de l'historique.
+    history = y.iloc[: -config.test_size]
+    test = y.iloc[-config.test_size :]
+    exog_history = _exog_slice(exog, history.index)
+    exog_test = _exog_slice(exog, test.index)
+
+    # 2) Comparaison des candidats (walk-forward prioritaire, holdout sinon).
     rows: list[dict[str, Any]] = []
     fitted: dict[str, ForecastModel] = {}
-    for name, model in build_candidates(y, config).items():
-        try:
-            scores = _score(model, train, validation, config.alpha)
-            rows.append({"model": name, **scores})
-            fitted[name] = model
-        except Exception as exc:
-            # Un modèle peut échouer (série courte, convergence) : on le note
-            # en échec sans interrompre les autres.
+    strategy = "walk_forward" if config.walk_forward_folds >= 2 else "holdout"
+
+    for name, model in build_candidates(clean, config).items():
+        scores = _walk_forward_score(model, history, exog_history, config)
+        if scores is None:
+            strategy_for_model = "holdout"
+            scores = _holdout_score(model, history, exog_history, config)
+        else:
+            strategy_for_model = "walk_forward"
+
+        if scores is None:
             rows.append(
                 {
                     "model": name,
@@ -141,28 +270,46 @@ def train_product(series: pd.Series, config: TrainConfig | None = None) -> Train
                     "rmse": None,
                     "mape": None,
                     "wape": None,
-                    "error": str(exc),
+                    "strategy": "failed",
+                    "error": "évaluation impossible",
                 }
             )
+            continue
+
+        rows.append({"model": name, "strategy": strategy_for_model, **scores})
+        fitted[name] = model
 
     comparison = pd.DataFrame(rows)
     best = evaluation.select_best_model(
         comparison,
-        primary=config.primary_metric,
+        primary=primary_metric,
         tie_breaker=config.tie_breaker,
     )
     if best not in fitted:
         raise RuntimeError(f"Modèle sélectionné non entraîné : {best}")
 
-    # 2) Évaluation finale sur le jeu de test (train + validation).
+    # 3) Évaluation finale sur le test.
     best_model = fitted[best]
-    test_scores = _score(best_model, pd.concat([train, validation]), test, config.alpha)
+    test_scores = _score(
+        best_model,
+        history,
+        exog_history,
+        test,
+        exog_test,
+        config.alpha,
+    )
 
-    # 3) Modèle final réentraîné sur tout l'historique.
-    best_model.fit(y)
+    # 4) Modèle final réentraîné sur tout l'historique disponible.
+    exog_clean = _exog_slice(exog, clean.index)
+    best_model.fit(clean, exog_clean)
 
     validation_scores = (
-        comparison.set_index("model").loc[best, list(evaluation.METRIC_KEYS)].to_dict()
+        comparison.set_index("model")
+        .loc[best, list(evaluation.METRIC_KEYS)]
+        .to_dict()
+    )
+    strategy = str(
+        comparison.set_index("model").loc[best, "strategy"]
     )
 
     product_id = str(series.name) if series.name is not None else ""
@@ -172,10 +319,15 @@ def train_product(series: pd.Series, config: TrainConfig | None = None) -> Train
         "freq": config.freq,
         "season_length": config.season_length,
         "alpha": config.alpha,
-        "trained_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
-        "n_obs": int(len(y)),
-        "n_train": int(len(train)),
-        "n_test": int(len(test)),
+        "trained_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+        "n_obs": int(len(clean)),
+        "n_train": int(len(clean) - config.test_size),
+        "n_test": int(config.test_size),
+        "selection_strategy": strategy,
+        "primary_metric_used": primary_metric,
+        "zero_ratio": zero_ratio,
+        "walk_forward_folds": config.walk_forward_folds,
+        "exog_columns": list(config.exog_columns) if exog is not None else [],
         "validation_metrics": comparison.set_index("model")[
             list(evaluation.METRIC_KEYS)
         ]
@@ -191,8 +343,9 @@ def train_product(series: pd.Series, config: TrainConfig | None = None) -> Train
         model=best,
         validation=validation_scores,
         test=test_scores,
-        n_train=int(len(train)),
-        n_test=int(len(test)),
+        n_train=int(len(clean) - config.test_size),
+        n_test=int(config.test_size),
+        strategy=strategy,
         comparison=comparison,
         metadata=metadata,
     )
@@ -219,15 +372,24 @@ def train_all(
     config = config or TrainConfig()
     summaries: list[dict[str, Any]] = []
     comparisons: list[pd.DataFrame] = []
-    raw_product_ids = sorted(demand_df["product_id"].dropna().unique(), key=str)
+    product_ids = sorted(demand_df["product_id"].dropna().unique(), key=str)
 
-    for raw_product_id in raw_product_ids:
+    for raw_product_id in product_ids:
         try:
             series = prepare_series(
-                demand_df, product_id=raw_product_id, freq=config.freq
+                demand_df,
+                product_id=raw_product_id,
+                freq=config.freq,
+                drop_stockouts=config.drop_stockouts,
             )
             series.name = str(raw_product_id)
-            result = train_product(series, config)
+            exog = prepare_exog(
+                demand_df,
+                product_id=raw_product_id,
+                index=series.index,
+                columns=config.exog_columns,
+            )
+            result = train_product(series, exog=exog, config=config)
 
             summaries.append(result.summary_row())
             table = result.comparison.copy()
@@ -260,3 +422,38 @@ def _save_results(
     results_dir.mkdir(parents=True, exist_ok=True)
     summary.to_csv(results_dir / "metrics.csv", index=False)
     comparison.to_csv(results_dir / "model_comparison.csv", index=False)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Point d'entrée CLI : ``python -m forecasting.train --input data.csv``."""
+    parser = argparse.ArgumentParser(description="Entraînement des prévisions M3")
+    parser.add_argument("--input", required=True, help="CSV au format du contrat M3")
+    parser.add_argument("--freq", default="D", help="Fréquence (D, W, MS)")
+    parser.add_argument("--test-size", type=int, default=30)
+    parser.add_argument("--validation-size", type=int, default=30)
+    parser.add_argument("--folds", type=int, default=3)
+    parser.add_argument("--fold-horizon", type=int, default=30)
+    parser.add_argument("--artifacts", default="artifacts/forecasting")
+    parser.add_argument("--results", default="results")
+    parser.add_argument("--sarima-auto", action="store_true")
+    parser.add_argument("--drop-stockouts", action="store_true")
+    args = parser.parse_args(argv)
+
+    config = TrainConfig(
+        freq=args.freq,
+        test_size=args.test_size,
+        validation_size=args.validation_size,
+        walk_forward_folds=args.folds,
+        walk_forward_horizon=args.fold_horizon,
+        artifacts_dir=Path(args.artifacts),
+        results_dir=Path(args.results),
+        sarima_auto=args.sarima_auto,
+        drop_stockouts=args.drop_stockouts,
+    )
+    demand_df = pd.read_csv(args.input)
+    report = train_all(demand_df, config)
+    print(report.summary.to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

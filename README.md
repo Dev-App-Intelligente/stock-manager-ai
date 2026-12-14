@@ -1,5 +1,8 @@
 # dev-project-M3 — Demand Forecasting (M3)
 
+> **Documentation courante : [README-v2.md](README-v2.md).**
+> Ce fichier décrit l'état initial (v1) et reste conservé comme historique.
+
 Module **M3 — Demand Forecasting & Predictive Analytics** du projet 09
 « Assistant intelligent de gestion des stocks ».
 

@@ -1,15 +1,23 @@
+"""Service de prévision réutilisable par l'API (M3.9)."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterable
 
 import joblib
+import numpy as np
 import pandas as pd
 
 
 class ForecastService:
-    """Service de prévision réutilisable par l'API (M3.9)."""
+    """Charge un modèle sauvegardé et produit des prévisions.
+
+    La sortie respecte exactement la table ``prévisions`` du cahier des
+    charges : ``id_produit, date_prevue, quantite_prevue, borne_inf,
+    borne_sup, modele, date_calcul``.
+    """
 
     def __init__(self, registry_dir: str | Path) -> None:
         self.registry_dir = Path(registry_dir)
@@ -19,9 +27,9 @@ class ForecastService:
         if not self.registry_dir.exists():
             return []
         return sorted(
-            p.name
-            for p in self.registry_dir.iterdir()
-            if p.is_dir() and (p / "model.joblib").exists()
+            path.name
+            for path in self.registry_dir.iterdir()
+            if path.is_dir() and (path / "model.joblib").exists()
         )
 
     def _load(self, product_id: str) -> tuple[object, dict]:
@@ -37,24 +45,31 @@ class ForecastService:
         product_id: str,
         horizon: int = 30,
         alpha: float | None = None,
+        future_exog: pd.DataFrame | None = None,
     ) -> pd.DataFrame:
-        """Retourne un DataFrame au format exact de la table `prévisions`."""
+        """Retourne un DataFrame au format exact de la table ``prévisions``.
+
+        ``future_exog`` permet de fournir les valeurs futures des variables
+        externes (promotions, jours fériés). À défaut, elles sont neutralisées
+        à 0 par les modèles qui les utilisent.
+        """
         model, metadata = self._load(product_id)
         alpha = alpha if alpha is not None else float(metadata.get("alpha", 0.05))
-        output = model.predict(horizon, alpha=alpha)
+        output = model.predict(horizon, alpha=alpha, future_exog=future_exog)
 
         mean = output.mean.clip(lower=0.0)
         lower = output.lower.clip(lower=0.0) if output.lower is not None else None
         upper = output.upper.clip(lower=0.0) if output.upper is not None else None
-        computed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        computed_at = datetime.now(UTC).replace(tzinfo=None)
 
+        missing = np.full(len(mean), np.nan)
         return pd.DataFrame(
             {
                 "id_produit": str(product_id),
                 "date_prevue": mean.index,
                 "quantite_prevue": mean.to_numpy(),
-                "borne_inf": lower.to_numpy() if lower is not None else None,
-                "borne_sup": upper.to_numpy() if upper is not None else None,
+                "borne_inf": lower.to_numpy() if lower is not None else missing,
+                "borne_sup": upper.to_numpy() if upper is not None else missing,
                 "modele": output.model_name,
                 "date_calcul": computed_at,
             }

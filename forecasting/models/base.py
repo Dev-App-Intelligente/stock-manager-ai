@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Optional
 
 import pandas as pd
 
@@ -12,8 +11,8 @@ class ForecastOutput:
     """Sortie commune à tous les modèles de prévision."""
 
     mean: pd.Series
-    lower: Optional[pd.Series] = None
-    upper: Optional[pd.Series] = None
+    lower: pd.Series | None = None
+    upper: pd.Series | None = None
     model_name: str = "unknown"
 
     def __post_init__(self) -> None:
@@ -29,7 +28,12 @@ class ForecastOutput:
 
 
 class ForecastModel(ABC):
-    """Interface commune (permet d'ajouter de nouveaux modèles — évolutivité)."""
+    """Interface commune à tous les modèles.
+
+    Ajouter un modèle revient à implémenter ``fit`` / ``predict`` / ``supports``
+    sans modifier le pipeline d'entraînement. Les modèles qui n'utilisent pas
+    les variables externes ignorent simplement ``exog``.
+    """
 
     name: str = "base"
 
@@ -39,10 +43,17 @@ class ForecastModel(ABC):
         return len(y.dropna()) >= 10
 
     @abstractmethod
-    def fit(self, y: pd.Series) -> "ForecastModel":
+    def fit(
+        self, y: pd.Series, exog: pd.DataFrame | None = None
+    ) -> ForecastModel:
         ...
 
     @abstractmethod
-    def predict(self, horizon: int, alpha: float = 0.05) -> ForecastOutput:
+    def predict(
+        self,
+        horizon: int,
+        alpha: float = 0.05,
+        future_exog: pd.DataFrame | None = None,
+    ) -> ForecastOutput:
         """alpha = risque de l'intervalle de confiance (0.05 => IC 95 %)."""
         ...

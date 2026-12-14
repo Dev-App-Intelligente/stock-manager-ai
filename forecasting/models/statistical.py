@@ -31,7 +31,9 @@ class ExponentialSmoothingModel(ForecastModel):
     def supports(cls, y: pd.Series) -> bool:
         return len(y.dropna()) >= 21
 
-    def fit(self, y: pd.Series) -> "ExponentialSmoothingModel":
+    def fit(
+        self, y: pd.Series, exog: pd.DataFrame | None = None
+    ) -> ExponentialSmoothingModel:
         self.y_ = y.astype(float).dropna()
         self.freq_ = infer_frequency(self.y_.index)
         seasonal = self.seasonal if len(self.y_) >= 2 * self.seasonal_periods else None
@@ -44,7 +46,12 @@ class ExponentialSmoothingModel(ForecastModel):
         ).fit(optimized=True)
         return self
 
-    def predict(self, horizon: int, alpha: float = 0.05) -> ForecastOutput:
+    def predict(
+        self,
+        horizon: int,
+        alpha: float = 0.05,
+        future_exog: pd.DataFrame | None = None,
+    ) -> ForecastOutput:
         # Holt-Winters n'expose pas d'intervalle natif dans statsmodels :
         # approximation classique à partir de l'écart-type des résidus,
         # avec une incertitude qui croît en sqrt(h).
@@ -62,7 +69,11 @@ class ExponentialSmoothingModel(ForecastModel):
 
 
 class SarimaModel(ForecastModel):
-    """ARIMA/SARIMA (statsmodels). Ordre à ajuster / à grid-searcher."""
+    """ARIMA/SARIMA (statsmodels).
+
+    Avec ``auto=True``, les ordres ``(p, d, q)`` sont choisis par grid search
+    sur le critère AIC (l'ordre saisonnier reste celui fourni).
+    """
 
     name = "sarima"
 
@@ -70,17 +81,49 @@ class SarimaModel(ForecastModel):
         self,
         order: tuple[int, int, int] = (1, 1, 1),
         seasonal_order: tuple[int, int, int, int] = (0, 1, 1, 7),
+        auto: bool = False,
+        max_p: int = 2,
+        max_q: int = 2,
     ) -> None:
         self.order = order
         self.seasonal_order = seasonal_order
+        self.auto = auto
+        self.max_p = max_p
+        self.max_q = max_q
 
     @classmethod
     def supports(cls, y: pd.Series) -> bool:
         return len(y.dropna()) >= 30
 
-    def fit(self, y: pd.Series) -> "SarimaModel":
+    def _select_order(self, y: pd.Series) -> tuple[int, int, int]:
+        """Petit grid search AIC sur (p, d, q)."""
+        best_order = self.order
+        best_aic = np.inf
+        for p in range(self.max_p + 1):
+            for d in range(2):
+                for q in range(self.max_q + 1):
+                    try:
+                        result = SARIMAX(
+                            y,
+                            order=(p, d, q),
+                            seasonal_order=self.seasonal_order,
+                            enforce_stationarity=False,
+                            enforce_invertibility=False,
+                        ).fit(disp=False)
+                        if result.aic < best_aic:
+                            best_aic = float(result.aic)
+                            best_order = (p, d, q)
+                    except Exception:
+                        continue
+        return best_order
+
+    def fit(
+        self, y: pd.Series, exog: pd.DataFrame | None = None
+    ) -> SarimaModel:
         self.y_ = y.astype(float).dropna()
         self.freq_ = infer_frequency(self.y_.index)
+        if self.auto:
+            self.order = self._select_order(self.y_)
         self.result_ = SARIMAX(
             self.y_,
             order=self.order,
@@ -90,12 +133,17 @@ class SarimaModel(ForecastModel):
         ).fit(disp=False)
         return self
 
-    def predict(self, horizon: int, alpha: float = 0.05) -> ForecastOutput:
-        fc = self.result_.get_forecast(horizon)
-        ci = fc.conf_int(alpha=alpha)
+    def predict(
+        self,
+        horizon: int,
+        alpha: float = 0.05,
+        future_exog: pd.DataFrame | None = None,
+    ) -> ForecastOutput:
+        forecast = self.result_.get_forecast(horizon)
+        confidence = forecast.conf_int(alpha=alpha)
         return ForecastOutput(
-            mean=fc.predicted_mean,
-            lower=ci.iloc[:, 0],
-            upper=ci.iloc[:, 1],
+            mean=forecast.predicted_mean,
+            lower=confidence.iloc[:, 0],
+            upper=confidence.iloc[:, 1],
             model_name=self.name,
         )

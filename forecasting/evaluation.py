@@ -8,7 +8,7 @@ Règles imposées par le cahier des charges :
 
 from __future__ import annotations
 
-from typing import Dict, Iterator, Tuple
+from collections.abc import Iterator
 
 import numpy as np
 import pandas as pd
@@ -17,7 +17,7 @@ EPS = 1e-9
 METRIC_KEYS = ("mae", "rmse", "mape", "wape")
 
 
-def _align(y_true, y_pred) -> Tuple[np.ndarray, np.ndarray]:
+def _align(y_true, y_pred) -> tuple[np.ndarray, np.ndarray]:
     """Convertit et vérifie que les deux vecteurs ont la même taille."""
     true = np.asarray(y_true, dtype=float).ravel()
     pred = np.asarray(y_pred, dtype=float).ravel()
@@ -64,7 +64,7 @@ def wape(y_true, y_pred, epsilon: float = EPS) -> float:
     return float(np.sum(np.abs(true - pred)) / denominator * 100.0)
 
 
-def evaluate_forecast(y_true, y_pred) -> Dict[str, float]:
+def evaluate_forecast(y_true, y_pred) -> dict[str, float]:
     """Calcule les quatre métriques du cahier des charges."""
     return {
         "mae": mae(y_true, y_pred),
@@ -76,7 +76,7 @@ def evaluate_forecast(y_true, y_pred) -> Dict[str, float]:
 
 def chronological_split(
     series: pd.Series, validation_size: int, test_size: int
-) -> Tuple[pd.Series, pd.Series, pd.Series]:
+) -> tuple[pd.Series, pd.Series, pd.Series]:
     """Découpe la série en ``train | validation | test`` dans l'ordre du temps.
 
     Le passé sert à entraîner, le futur à valider puis à tester : aucune
@@ -103,7 +103,7 @@ def chronological_split(
 
 def walk_forward_splits(
     series: pd.Series, n_splits: int = 3, horizon: int = 7, gap: int = 0
-) -> Iterator[Tuple[pd.Series, pd.Series]]:
+) -> Iterator[tuple[pd.Series, pd.Series]]:
     """Validation glissante (fenêtre qui avance dans le temps).
 
     ``gap`` laisse un intervalle entre l'entraînement et la validation pour
