@@ -1,0 +1,5 @@
+﻿data/raw/*.csv
+data/processed/*.csv
+data/processed/*.zip
+__pycache__/
+.pytest_cache/
