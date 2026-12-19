@@ -191,7 +191,7 @@ def log_training_run(
             value = metadata.get(key)
             if value is not None and not isinstance(value, (dict, list, tuple)):
                 mlflow.log_param(key, _param_value(value))
-        _log_metrics(mlflow, "validation", metadata.get("validation_metrics", {}))
+        _log_metrics(mlflow, "validation", metadata.get("validation_scores", {}))
         _log_metrics(mlflow, "test", metadata.get("test_metrics", {}))
         _log_dataset_tags(mlflow, metadata)
 

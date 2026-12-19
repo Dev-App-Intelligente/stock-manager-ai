@@ -33,6 +33,7 @@ synthétiques. La v2 complète les briques M3 qui manquaient :
 | **Notebook exécuté** | `notebooks/03_model_comparison.ipynb` (EDA + comparaison + prévisions) |
 | **EDA scriptable** | `scripts/eda.py` : statistiques, ADF, ACF/PACF, décomposition |
 | **Tests du pipeline** | entraînement de bout en bout, multi-produits, Croston |
+| **MLflow** | suivi des runs, empreinte dataset, Model Registry et versions des modèles |
 | **CI + lint** | GitHub Actions : `ruff check .` puis `pytest` |
 
 ---
@@ -50,6 +51,8 @@ dev-project-M3/
 │   │   ├── statistical.py        # Holt-Winters + SARIMA (auto optionnel)
 │   │   └── ml.py                 # Random Forest + Gradient Boosting
 │   ├── train.py                  # entraînement, walk-forward, sélection, CLI
+│   ├── mlflow_tracking.py        # suivi MLflow + Model Registry
+│   ├── mlflow_model.py           # wrapper pyfunc pour servir les modèles
 │   └── predict.py                # ForecastService (format table `prévisions`)
 ├── backend/
 │   └── app/
@@ -72,6 +75,7 @@ dev-project-M3/
 │   ├── test_data.py
 │   ├── test_evaluation.py
 │   ├── test_service.py
+│   ├── test_tracking.py          # MLflow + Model Registry
 │   └── test_train.py
 ├── .github/workflows/ci.yml
 ├── requirements.txt
@@ -249,8 +253,58 @@ Options principales :
 | `--drop-stockouts` | désactivé | exclure les jours de rupture |
 | `--artifacts` | `artifacts/forecasting` | dossier des modèles |
 | `--results` | `results` | dossier des métriques |
+| `--mlflow` / `--no-mlflow` | activé | active/désactive le suivi MLflow |
+| `--mlflow-tracking-uri` | `$MLFLOW_TRACKING_URI` ou `sqlite:///mlflow.db` | backend MLflow |
+| `--mlflow-experiment` | `m3-demand-forecasting` | expérience MLflow |
+| `--mlflow-register-models` / `--no-mlflow-register-models` | activé | enregistre le modèle dans le Model Registry |
+| `--mlflow-model-prefix` | `m3_forecast` | préfixe des modèles enregistrés |
+| `--mlflow-run-name` | `train_all-<horodatage>` | nom du run parent |
 
-### 7.5 Notebook de comparaison
+### 7.5 Suivi et versionnage MLflow
+
+Chaque entraînement est journalisé dans MLflow (activé par défaut en CLI) :
+
+- un **run parent** `train_all-<horodatage>` par lot, avec l'empreinte SHA-256 du dataset, les paramètres et les CSV de résultats en artefacts ;
+- un **run enfant** `product_<product_id>` par produit, avec les métriques `validation_*` / `test_*`, la comparaison des modèles et l'état du modèle (`model.joblib` + `metadata.json`) ;
+- un **modèle pyfunc** enregistré dans le Model Registry sous `m3_forecast_<product_id>` ; chaque réentraînement crée une nouvelle version (`1`, `2`, …) ;
+- les colonnes `mlflow_run_id` et `mlflow_model_version` dans `results/metrics.csv`.
+
+Le backend local par défaut utilise SQLite et le dossier `mlartifacts/` (ignorés par Git) :
+
+```bash
+python -m forecasting.train \
+  --input data/dataset/M2_donnees_entrainement/training_data.csv \
+  --folds 3 \
+  --mlflow-experiment m3-demand-forecasting
+```
+
+> Le catalogue complet contient 1 855 produits : l'entraînement complet est long.
+> Pour valider la chaîne MLflow, filtrer d'abord un ou quelques produits.
+
+Consulter l'interface MLflow :
+
+```bash
+mlflow ui \
+  --backend-store-uri sqlite:///mlflow.db \
+  --default-artifact-root ./mlartifacts \
+  --port 5000
+```
+
+Pour un serveur MLflow distant, passer `--mlflow-tracking-uri http://...` ou définir `MLFLOW_TRACKING_URI` (et éventuellement `MLFLOW_REGISTRY_URI`).
+
+Recharger un modèle versionné depuis le registry :
+
+```python
+import mlflow
+import pandas as pd
+
+model = mlflow.pyfunc.load_model("models:/m3_forecast_10002/1")
+forecast = model.predict(pd.DataFrame({"horizon": [30]}))
+```
+
+Le script `scripts/demo.py` et les appels programmatiques gardent MLflow désactivé par défaut ; ils peuvent l'activer via `TrainConfig(mlflow_enabled=True, ...)`.
+
+### 7.6 Notebook de comparaison
 
 ```bash
 python -m ipykernel install --user --name dev-project-m3
@@ -261,7 +315,7 @@ Le notebook `notebooks/03_model_comparison.ipynb` contient l'EDA, la
 décomposition, ADF/ACF/PACF, la comparaison des 9 modèles, la sélection et
 les graphiques de prévision. Il est déjà exécuté dans le dépôt.
 
-### 7.6 Utilisation programmatique
+### 7.7 Utilisation programmatique
 
 ```python
 from forecasting.predict import ForecastService
@@ -291,7 +345,7 @@ forecast = service.generate(
 À défaut, les valeurs futures de `promo` / `is_holiday` sont neutralisées à
 0 par les modèles ML.
 
-### 7.7 API (contrats M5)
+### 7.8 API (contrats M5)
 
 | Méthode | Endpoint | État |
 |---|---|---|
@@ -341,7 +395,7 @@ pytest
 ruff check .
 ```
 
-Couverture : **20 tests**.
+Couverture : **25 tests**.
 
 - métriques MAE / RMSE / MAPE / WAPE (cas zéros inclus) ;
 - split chronologique et absence de fuite dans le walk-forward ;

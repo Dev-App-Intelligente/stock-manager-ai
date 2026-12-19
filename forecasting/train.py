@@ -348,6 +348,7 @@ def train_product(
         ]
         .dropna(how="all")
         .to_dict(orient="index"),
+        "validation_scores": validation_scores,
         "test_metrics": test_scores,
         "dataset_source": config.dataset_source,
         "dataset_sha256": config.dataset_sha256,
@@ -475,8 +476,44 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--results", default="results")
     parser.add_argument("--sarima-auto", action="store_true")
     parser.add_argument("--drop-stockouts", action="store_true")
+    parser.add_argument(
+        "--mlflow",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Active le suivi MLflow (activé par défaut, désactiver avec --no-mlflow)",
+    )
+    parser.add_argument(
+        "--mlflow-tracking-uri",
+        default=None,
+        help=(
+            "URI de tracking MLflow (défaut : $MLFLOW_TRACKING_URI ou "
+            "sqlite:///mlflow.db)"
+        ),
+    )
+    parser.add_argument(
+        "--mlflow-experiment",
+        default=mlflow_tracking.DEFAULT_EXPERIMENT,
+        help="Nom de l'expérience MLflow",
+    )
+    parser.add_argument(
+        "--mlflow-register-models",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enregistre chaque modèle dans le Model Registry",
+    )
+    parser.add_argument(
+        "--mlflow-model-prefix",
+        default=mlflow_tracking.DEFAULT_MODEL_PREFIX,
+        help="Préfixe des modèles enregistrés (m3_forecast_<product_id>)",
+    )
+    parser.add_argument(
+        "--mlflow-run-name",
+        default=None,
+        help="Nom du run parent (défaut : train_all-<horodatage>)",
+    )
     args = parser.parse_args(argv)
 
+    dataset_info = mlflow_tracking.dataset_fingerprint(args.input)
     config = TrainConfig(
         freq=args.freq,
         test_size=args.test_size,
@@ -487,6 +524,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         results_dir=Path(args.results),
         sarima_auto=args.sarima_auto,
         drop_stockouts=args.drop_stockouts,
+        mlflow_enabled=args.mlflow,
+        mlflow_tracking_uri=args.mlflow_tracking_uri,
+        mlflow_experiment=args.mlflow_experiment,
+        mlflow_register_models=args.mlflow_register_models,
+        mlflow_model_prefix=args.mlflow_model_prefix,
+        mlflow_run_name=args.mlflow_run_name,
+        dataset_source=dataset_info["dataset_source"],
+        dataset_sha256=dataset_info["dataset_sha256"],
+        dataset_size_bytes=int(dataset_info["dataset_size_bytes"]),
     )
     demand_df = pd.read_csv(args.input, dtype={"product_id": str})
     report = train_all(demand_df, config)
