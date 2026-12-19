@@ -57,7 +57,12 @@ def prepare_series(
     if missing:
         raise ValueError(f"Colonnes manquantes dans le contrat M2 : {missing}")
 
-    data = df if product_id is None else df[df["product_id"] == product_id]
+    data = df
+    if product_id is not None:
+        # Les références M2 sont des chaînes (ex. "10002", "15044A"). Pandas
+        # peut les typer en int/str mélangés : on compare toujours en texte
+        # pour ne pas éclater un produit en deux séries.
+        data = df[df["product_id"].astype(str) == str(product_id)]
     if data.empty:
         raise ValueError(f"Aucune donnée pour product_id={product_id!r}")
 
@@ -108,7 +113,9 @@ def prepare_exog(
     if not present:
         return None
 
-    data = df if product_id is None else df[df["product_id"] == product_id]
+    data = df
+    if product_id is not None:
+        data = df[df["product_id"].astype(str) == str(product_id)]
     if data.empty:
         return None
 

@@ -32,7 +32,7 @@ def main() -> None:
     parser.add_argument("--output", default="results/figures")
     args = parser.parse_args()
 
-    frame = pd.read_csv(args.input)
+    frame = pd.read_csv(args.input, dtype={"product_id": str})
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
 

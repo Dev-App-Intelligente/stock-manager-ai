@@ -101,6 +101,9 @@ pip install -r requirements.txt -r requirements-dev.txt
 
 ## 4. Contrat de données
 
+> Le contrat détaillé à transmettre au prétraitement M2 est dans
+> [`dataset/expected_data.md`](dataset/expected_data.md).
+
 ### 4.1 Entrée (M2 → M3)
 
 Une ligne par **produit** et par **date** :

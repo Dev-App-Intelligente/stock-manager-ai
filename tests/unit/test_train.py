@@ -5,7 +5,7 @@ import pytest
 from forecasting.baseline import CrostonModel
 from forecasting.data import prepare_series
 from forecasting.models.ml import RandomForestModel
-from forecasting.train import TrainConfig, train_all, train_product
+from forecasting.train import TrainConfig, TrainingResult, train_all, train_product
 
 
 def make_regular_data(periods: int = 220, products: tuple[str, ...] = ("P1",)) -> pd.DataFrame:
@@ -71,6 +71,48 @@ def test_train_all_multi_product_writes_results(tmp_path):
     assert report.comparison.groupby("product_id")["selected"].sum().eq(1).all()
     assert (tmp_path / "results" / "metrics.csv").exists()
     assert (tmp_path / "results" / "model_comparison.csv").exists()
+
+
+def test_train_all_merges_mixed_product_id_types(tmp_path, monkeypatch):
+    frame = pd.DataFrame(
+        {
+            "product_id": [10002, 10002, "10002", "15044A"],
+            "date": [
+                "2024-01-01",
+                "2024-01-02",
+                "2024-01-03",
+                "2024-01-01",
+            ],
+            "demand": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    calls: list[tuple[str, int, float]] = []
+
+    def fake_train_product(series, exog=None, config=None):
+        calls.append((series.name, len(series), float(series.sum())))
+        return TrainingResult(
+            product_id=series.name,
+            model="naive",
+            validation={"wape": 0.0},
+            test={"mape": 0.0, "wape": 0.0},
+            n_train=len(series),
+            n_test=1,
+            strategy="holdout",
+            comparison=pd.DataFrame({"model": ["naive"], "wape": [0.0]}),
+            metadata={},
+        )
+
+    monkeypatch.setattr("forecasting.train.train_product", fake_train_product)
+    config = TrainConfig(
+        artifacts_dir=tmp_path / "artifacts",
+        results_dir=tmp_path / "results",
+    )
+
+    report = train_all(frame, config)
+
+    assert [name for name, _, _ in calls] == ["10002", "15044A"]
+    assert calls[0][1:] == (3, 6.0)  # les deux types de 10002 sont fusionnés
+    assert set(report.summary["product_id"]) == {"10002", "15044A"}
 
 
 def test_croston_only_for_intermittent_demand():

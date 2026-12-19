@@ -157,7 +157,7 @@ def main() -> None:
         print(f"Jeu de démonstration écrit : {sample_path} ({len(frame)} lignes)")
         output_path = sample_path
     else:
-        frame = normalize(pd.read_csv(args.input))
+        frame = normalize(pd.read_csv(args.input, dtype={"product_id": str}))
         output_path = Path(args.output)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         frame.to_csv(output_path, index=False)

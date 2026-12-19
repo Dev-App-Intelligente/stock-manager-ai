@@ -29,7 +29,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from forecasting import evaluation
+from forecasting import evaluation, mlflow_tracking
 from forecasting.baseline import (
     CrostonModel,
     MovingAverageModel,
@@ -62,6 +62,17 @@ class TrainConfig:
     exog_columns: Sequence[str] = EXOG_COLUMNS
     artifacts_dir: Path = Path("artifacts/forecasting")
     results_dir: Path = Path("results")
+    # Suivi MLflow : désactivé par défaut en API, activé par la CLI.
+    mlflow_enabled: bool = False
+    mlflow_tracking_uri: str | None = None
+    mlflow_experiment: str = mlflow_tracking.DEFAULT_EXPERIMENT
+    mlflow_register_models: bool = True
+    mlflow_model_prefix: str = mlflow_tracking.DEFAULT_MODEL_PREFIX
+    mlflow_run_name: str | None = None
+    # Empreinte du dataset d'entraînement (renseignée par la CLI ou l'appelant).
+    dataset_source: str = ""
+    dataset_sha256: str = ""
+    dataset_size_bytes: int = 0
 
 
 @dataclass
@@ -77,6 +88,8 @@ class TrainingResult:
     strategy: str
     comparison: pd.DataFrame
     metadata: dict[str, Any]
+    mlflow_run_id: str | None = None
+    mlflow_model_version: str | None = None
 
     def summary_row(self) -> dict[str, Any]:
         """Ligne de synthèse pour ``results/metrics.csv``."""
@@ -88,6 +101,8 @@ class TrainingResult:
             "n_train": self.n_train,
             "n_test": self.n_test,
             **{f"test_{key}": value for key, value in self.test.items()},
+            "mlflow_run_id": self.mlflow_run_id,
+            "mlflow_model_version": self.mlflow_model_version,
         }
 
 
@@ -334,9 +349,26 @@ def train_product(
         .dropna(how="all")
         .to_dict(orient="index"),
         "test_metrics": test_scores,
+        "dataset_source": config.dataset_source,
+        "dataset_sha256": config.dataset_sha256,
+        "dataset_size_bytes": config.dataset_size_bytes,
         "config": asdict(config),
     }
-    save_model(best_model, metadata, config.artifacts_dir / product_id)
+    model_dir = config.artifacts_dir / product_id
+    save_model(best_model, metadata, model_dir)
+
+    mlflow_run_id: str | None = None
+    mlflow_model_version: str | None = None
+    if config.mlflow_enabled:
+        tracking = mlflow_tracking.log_training_run(
+            product_id=product_id,
+            metadata=metadata,
+            comparison=comparison,
+            model_dir=model_dir,
+            config=config,
+        )
+        mlflow_run_id = tracking["run_id"]
+        mlflow_model_version = tracking["model_version"]
 
     return TrainingResult(
         product_id=product_id,
@@ -348,6 +380,8 @@ def train_product(
         strategy=strategy,
         comparison=comparison,
         metadata=metadata,
+        mlflow_run_id=mlflow_run_id,
+        mlflow_model_version=mlflow_model_version,
     )
 
 
@@ -372,46 +406,50 @@ def train_all(
     config = config or TrainConfig()
     summaries: list[dict[str, Any]] = []
     comparisons: list[pd.DataFrame] = []
-    product_ids = sorted(demand_df["product_id"].dropna().unique(), key=str)
+    product_ids = sorted(demand_df["product_id"].dropna().astype(str).unique())
 
-    for raw_product_id in product_ids:
-        try:
-            series = prepare_series(
-                demand_df,
-                product_id=raw_product_id,
-                freq=config.freq,
-                drop_stockouts=config.drop_stockouts,
-            )
-            series.name = str(raw_product_id)
-            exog = prepare_exog(
-                demand_df,
-                product_id=raw_product_id,
-                index=series.index,
-                columns=config.exog_columns,
-            )
-            result = train_product(series, exog=exog, config=config)
+    with mlflow_tracking.batch_run(config) as batch_run_id:
+        for product_id in product_ids:
+            try:
+                series = prepare_series(
+                    demand_df,
+                    product_id=product_id,
+                    freq=config.freq,
+                    drop_stockouts=config.drop_stockouts,
+                )
+                series.name = product_id
+                exog = prepare_exog(
+                    demand_df,
+                    product_id=product_id,
+                    index=series.index,
+                    columns=config.exog_columns,
+                )
+                result = train_product(series, exog=exog, config=config)
 
-            summaries.append(result.summary_row())
-            table = result.comparison.copy()
-            table.insert(0, "product_id", result.product_id)
-            table["selected"] = table["model"].eq(result.model)
-            comparisons.append(table)
-        except Exception as exc:
-            summaries.append(
-                {
-                    "product_id": str(raw_product_id),
-                    "status": "error",
-                    "error": str(exc),
-                }
-            )
+                summaries.append(result.summary_row())
+                table = result.comparison.copy()
+                table.insert(0, "product_id", result.product_id)
+                table["selected"] = table["model"].eq(result.model)
+                comparisons.append(table)
+            except Exception as exc:
+                summaries.append(
+                    {
+                        "product_id": product_id,
+                        "status": "error",
+                        "error": str(exc),
+                    }
+                )
 
-    summary = pd.DataFrame(summaries)
-    comparison = (
-        pd.concat(comparisons, ignore_index=True)
-        if comparisons
-        else pd.DataFrame()
-    )
-    _save_results(summary, comparison, config.results_dir)
+        summary = pd.DataFrame(summaries)
+        comparison = (
+            pd.concat(comparisons, ignore_index=True)
+            if comparisons
+            else pd.DataFrame()
+        )
+        _save_results(summary, comparison, config.results_dir)
+        if batch_run_id is not None:
+            mlflow_tracking.log_batch_results(summary, comparison, config)
+
     return TrainingReport(summary=summary, comparison=comparison)
 
 
@@ -450,7 +488,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         sarima_auto=args.sarima_auto,
         drop_stockouts=args.drop_stockouts,
     )
-    demand_df = pd.read_csv(args.input)
+    demand_df = pd.read_csv(args.input, dtype={"product_id": str})
     report = train_all(demand_df, config)
     print(report.summary.to_string(index=False))
 

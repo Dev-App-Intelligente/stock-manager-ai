@@ -15,6 +15,12 @@ htmlcov/
 # Artefacts modèles
 artifacts/
 
+# MLflow local (base SQLite, artefacts et suivis)
+mlflow.db
+mlflow.db-*
+mlartifacts/
+mlruns/
+
 # Données
 data/raw/
 data/processed/

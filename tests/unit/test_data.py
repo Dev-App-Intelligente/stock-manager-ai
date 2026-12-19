@@ -85,6 +85,21 @@ def test_prepare_exog_aligns_and_fills_missing_dates():
     assert exog.loc["2024-01-02", "promo"] == 0.0  # date absente neutralisée
 
 
+def test_prepare_series_normalizes_mixed_product_id_types():
+    frame = pd.DataFrame(
+        {
+            "product_id": [10002, "10002", "15044A"],
+            "date": ["2024-01-01", "2024-01-02", "2024-01-01"],
+            "demand": [1.0, 2.0, 3.0],
+        }
+    )
+
+    series = prepare_series(frame, product_id="10002")
+
+    assert len(series) == 2
+    assert series.sum() == 3.0
+
+
 def test_prepare_exog_returns_none_without_optional_columns():
     frame = pd.DataFrame(
         {"product_id": ["P1"], "date": ["2024-01-01"], "demand": [1.0]}
