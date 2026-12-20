@@ -45,3 +45,23 @@ stages:
       hash: md5
       md5: 82de8cd90fa79fea2a68e96037248cc4
       size: 783
+  preparation_training:
+    cmd: python scripts/prepare_training_data.py
+    deps:
+    - path: data/M2_donnees_entrainement.zip
+      hash: md5
+      md5: 27073ff9abf3fcc3ff870e9f7011de47
+      size: 6911440
+    - path: reports/validation_ml.json
+      hash: md5
+      md5: 82de8cd90fa79fea2a68e96037248cc4
+      size: 783
+    - path: scripts/prepare_training_data.py
+      hash: md5
+      md5: 64f505a0b14d00fd920755e25655fba7
+      size: 1028
+    outs:
+    - path: data/prepared/training_data.csv
+      hash: md5
+      md5: 1654f042316fece4b3c02df8de3b1530
+      size: 22966570
