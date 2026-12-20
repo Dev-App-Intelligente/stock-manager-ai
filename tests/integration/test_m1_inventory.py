@@ -55,9 +55,13 @@ def test_produit_introuvable(client):
 
 def test_archiver_produit_le_retire_de_la_liste(client, produit):
     assert client.post(f"/produits/{produit['id']}/archiver").json()["archive"] is True
-    refs = [p["reference"] for p in client.get("/produits").json()]
+    # Filtre sur la référence : la liste est paginée (100 par défaut) et la base
+    # contient des milliers de produits importés, TEST-001 n'est pas en 1re page.
+    refs = [p["reference"] for p in client.get("/produits?recherche=TEST-001").json()]
     assert "TEST-001" not in refs
-    refs_avec_archives = [p["reference"] for p in client.get("/produits?inclure_archives=true").json()]
+    refs_avec_archives = [
+        p["reference"] for p in client.get("/produits?recherche=TEST-001&inclure_archives=true").json()
+    ]
     assert "TEST-001" in refs_avec_archives
 
 
