@@ -8,12 +8,39 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from app.database.session import engine, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+
+# Empreinte des données réelles (démo + import M2) : identique avant et après la suite.
+EMPREINTE_SQL = text("""
+    SELECT (SELECT COUNT(*) FROM categories),
+           (SELECT COUNT(*) FROM fournisseurs),
+           (SELECT COUNT(*) FILTER (WHERE actif) FROM fournisseurs),
+           (SELECT COUNT(*) FROM produits),
+           (SELECT COUNT(*) FILTER (WHERE archive) FROM produits),
+           (SELECT COALESCE(SUM(stock_actuel), 0) FROM produits),
+           (SELECT COUNT(*) FROM mouvements),
+           (SELECT COALESCE(MAX(id), 0) FROM produits)
+""")
+
+
+def empreinte_base():
+    with engine.connect() as connexion:
+        return tuple(connexion.execute(EMPREINTE_SQL).one())
+
+
+@pytest.fixture(scope="session", autouse=True)
+def base_reelle_inchangee():
+    """Garde-fou : échoue si un test a laissé une trace dans la base réelle."""
+    avant = empreinte_base()
+    yield avant
+    apres = empreinte_base()
+    assert apres == avant, f"La base réelle a été modifiée par les tests : {avant} -> {apres}"
 
 
 @pytest.fixture()
