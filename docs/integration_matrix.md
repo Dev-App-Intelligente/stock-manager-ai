@@ -59,4 +59,12 @@ Décision attendue avec M1/M3/M4 : une référence unique par produit (probablem
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Les tests du client API simulent les réponses HTTP : ils ne nécessitent ni PostgreSQL ni les services M1/M3/M4 démarrés.
+Les tests du client API et des pages Streamlit simulent les réponses HTTP : ils ne nécessitent ni PostgreSQL ni les services M1/M3/M4 démarrés.
+
+## 6. Conteneurisation
+
+| Élément | État |
+|---|---|
+| `frontend/Dockerfile` | Défini (Streamlit sur le port 8501, healthcheck) |
+| `docker-compose.yml` | Service `ui` validé avec `docker compose config` |
+| Services `db` et `api` | À ajouter après fusion des branches M1/M3/M4 dans `main` |

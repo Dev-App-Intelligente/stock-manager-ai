@@ -1,0 +1,18 @@
+# Interface Streamlit uniquement pour l'instant.
+# Les services PostgreSQL et FastAPI seront ajoutes ici apres fusion des
+# branches M1/M3/M4 dans main, avec les variables d'environnement M1.
+name: stock-manager-ai
+
+services:
+  ui:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    environment:
+      STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://host.docker.internal:8000}
+      M4_API_URL: ${DOCKER_M4_API_URL:-http://host.docker.internal:8001}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
