@@ -14,9 +14,13 @@
 [data-testid="stSidebar"] { background: var(--navy); }
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #e7eef8; }
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: #b8c7da; }
-[data-testid="stSidebar"] [data-testid="stSidebarNav"] a { color: #d7e2f0; }
-[data-testid="stSidebar"] [data-testid="stSidebarNav"] p { color: inherit; }
-[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] { background: rgba(255,255,255,.10); color: #ffffff; }
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a,
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a p,
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a span { color: #d7e2f0 !important; }
+[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] { background: rgba(255,255,255,.12); }
+[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"],
+[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] p,
+[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] span { color: #ffffff !important; }
 [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button { color: #e7eef8; background: transparent; border: none; }
 [data-testid="stSidebar"] div.stButton > button { background: rgba(255,255,255,.08); color: #f0f5fb; border: 1px solid rgba(255,255,255,.24); }
 [data-testid="stSidebar"] div.stButton > button:hover { background: rgba(255,255,255,.15); color: #ffffff; border-color: rgba(255,255,255,.38); }
