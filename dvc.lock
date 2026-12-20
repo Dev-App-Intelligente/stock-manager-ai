@@ -1,0 +1,19 @@
+schema: '2.0'
+stages:
+  validation_stock:
+    cmd: python scripts/import_anas.py --archive data/M2_donnees_stock.zip 
+      --check-only --report reports/validation_stock.json
+    deps:
+    - path: data/M2_donnees_stock.zip
+      hash: md5
+      md5: 734a24bb65d4add85824b9beaab8742e
+      size: 5520613
+    - path: scripts/import_anas.py
+      hash: md5
+      md5: 67217d073ef55f19b2b55dd0d9c7e3d9
+      size: 20087
+    outs:
+    - path: reports/validation_stock.json
+      hash: md5
+      md5: 469c873ddd498c2cd054e1bfc60802d3
+      size: 463

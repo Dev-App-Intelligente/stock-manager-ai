@@ -1,0 +1,8 @@
+stages:
+  validation_stock:
+    cmd: python scripts/import_anas.py --archive data/M2_donnees_stock.zip --check-only --report reports/validation_stock.json
+    deps:
+      - scripts/import_anas.py
+      - data/M2_donnees_stock.zip
+    outs:
+      - reports/validation_stock.json
