@@ -6,3 +6,14 @@ stages:
       - data/M2_donnees_stock.zip
     outs:
       - reports/validation_stock.json
+
+  validation_ml:
+    cmd: python scripts/validate_ml_data.py
+    deps:
+      - scripts/validate_ml_data.py
+      - data/M2_donnees_stock.zip
+      - data/M2_features.zip
+      - data/M2_donnees_entrainement.zip
+      - reports/validation_stock.json
+    outs:
+      - reports/validation_ml.json
