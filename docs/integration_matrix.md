@@ -1,0 +1,62 @@
+# Matrice d'intégration M5
+
+État des contrats réellement observés sur les branches et services au 20/12/2026.
+Cette matrice sert de référence pour le raccordement de l'interface Streamlit ; elle ne remplace pas les contrats de chaque module.
+
+## 1. Services et endpoints
+
+| Module | Base locale | Endpoint | Usage M5 | État |
+|---|---|---|---|---|
+| M1 | `http://localhost:8000` | `GET /health` | Vérification de disponibilité | Vérifié |
+| M1 | `http://localhost:8000` | `GET /produits` | Liste et recherche produits (`recherche`) | Vérifié |
+| M1 | `http://localhost:8000` | `GET /stock/resume` | Indicateurs du tableau de bord | Vérifié |
+| M1 | `http://localhost:8000` | `GET /stock/etat` | État du stock (`categorie`, `fournisseur`) | Vérifié |
+| M1 | `http://localhost:8000` | `GET /mouvements` | Derniers mouvements (`limit`) | Vérifié |
+| M3 | `http://localhost:8000` | `POST /api/forecasts/generate` | Génération des prévisions | Non implémenté (501/404) |
+| M3 | `http://localhost:8000` | `GET /api/forecasts/{product_id}` | Prévision d'un produit (`horizon`) | Non implémenté (501/404) |
+| M3 | `http://localhost:8000` | `GET /api/forecasts/metrics` | Métriques de prévision (`product_id`) | Non implémenté (501/404) |
+| M4 | `http://localhost:8001` | `GET /api/v1/stock-intelligence/kpis` | KPI Stock Intelligence | Vérifié (démo) |
+| M4 | `http://localhost:8001` | `GET /api/v1/alerts` | Alertes (`level`, `status`) | Vérifié (démo) |
+| M4 | `http://localhost:8001` | `PATCH /api/v1/alerts/{id}/status` | Mise à jour d'une alerte | Vérifié (démo) |
+| M4 | `http://localhost:8001` | `GET /api/v1/recommendations` | Recommandations (`status`) | Vérifié (démo) |
+| M4 | `http://localhost:8001` | `GET /api/v1/recommendations/export.csv` | Export CSV | Vérifié (démo) |
+| M4 | `http://localhost:8001` | `POST /api/v1/recommendations/{id}/validate` | Validation | Vérifié (démo) |
+| M4 | `http://localhost:8001` | `POST /api/v1/recommendations/{id}/reject` | Rejet (`motif`) | Vérifié (démo) |
+
+## 2. Données M2 disponibles
+
+| Archive | Fichier | Colonnes clés | Consommateur |
+|---|---|---|---|
+| `M2_donnees_stock.zip` | `produits.csv` | `reference`, `designation`, `id_categorie`, `id_fournisseur`, `prix_unitaire`, `stock_actuel` | M1 |
+| `M2_donnees_stock.zip` | `mouvements.csv` | `reference_produit`, `type`, `quantite`, `date` | M1 |
+| `M2_donnees_entrainement.zip` | `training_data.csv` | `product_id`, `date`, `demand` | M3 |
+| `M2_features.zip` | `features_journalieres.csv` | `reference_produit`, `date`, `quantite_vendue`, features | M3 |
+
+Les références observées dans les archives M2 sont de la forme `10002`, `10002R`, etc. (codes produit du dataset source). Les types de mouvement présents sont `entree`, `sortie` et `retour`, à quantité positive.
+
+## 3. Clé produit à harmoniser
+
+| Source | Exemple observé | Remarque |
+|---|---|---|
+| M2 / M1 | `10002` | Référence naturelle issue de `produits.csv` |
+| M1 (jeu de démonstration) | `ALI-001` | Référence fictive utilisée par le backend de démonstration |
+| M3 | `product_id` de `training_data.csv` | Doit reprendre la référence produit retenue |
+| M4 | `P-003` (démo) | Doit reprendre la référence produit retenue |
+
+Décision attendue avec M1/M3/M4 : une référence unique par produit (probablement `produits.reference`), un identifiant technique PostgreSQL séparé, et la même date de référence pour les stocks, prévisions et alertes.
+
+## 4. Limites connues
+
+- Les routes M3 ne sont pas encore disponibles : la page Prévisions affiche un message explicite au lieu de résultats.
+- M4 fonctionne sur des CSV de démonstration ; le repository PostgreSQL/SQLAlchemy doit être fourni par M1.
+- Les pages Alertes et Recommandations signalent clairement le mode démonstration.
+- Aucune donnée n'est inventée côté interface : chaque écran n'affiche que la réponse réelle des API.
+
+## 5. Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Les tests du client API simulent les réponses HTTP : ils ne nécessitent ni PostgreSQL ni les services M1/M3/M4 démarrés.

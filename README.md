@@ -9,6 +9,9 @@ frontend/
 ├── Home.py                 # Tableau de bord
 ├── pages/                  # Écrans Streamlit
 └── services/api_client.py  # Communication avec FastAPI
+
+tests/unit/                 # Tests du client API (sans service démarré)
+docs/integration_matrix.md  # Contrats, endpoints et clés produit à harmoniser
 ```
 
 Le backend M1 fourni par Rania est actuellement utilisé comme référence externe ; il n'est pas copié dans cette branche. Le frontend s'appuie sur son contrat documenté : `/health`, `/produits`, `/stock/resume` et `/stock/etat`.
@@ -29,6 +32,15 @@ Les pages Alertes et Recommandations utilisent temporairement l'API de démonstr
 ## Configuration
 
 Copier `.env.example` en `.env` pour documenter localement l'adresse de l'API. Ne jamais committer `.env` ni les secrets.
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Les tests simulent les réponses HTTP : aucun service ni base de données ne doit être démarré.
 
 ## Travail Git
 
