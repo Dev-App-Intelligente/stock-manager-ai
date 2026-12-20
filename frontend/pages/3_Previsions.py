@@ -23,11 +23,11 @@ st.info(
 with st.container(border=True):
     st.markdown('<div class="panel-title">Paramètres de prévision</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="panel-subtitle">Utilisez un identifiant produit connu du module Forecasting (ex. P001).</div>',
+        '<div class="panel-subtitle">Saisissez la référence produit utilisée par le module Forecasting (ex. 10002).</div>',
         unsafe_allow_html=True,
     )
     form_cols = st.columns([1.2, 1, 1, 1])
-    product_id = form_cols[0].text_input("Identifiant produit", value="P001")
+    product_id = form_cols[0].text_input("Référence produit", value="10002")
     horizon = form_cols[1].number_input("Horizon", min_value=1, max_value=365, value=30, step=1)
     frequency = form_cols[2].selectbox(
         "Fréquence",
@@ -39,7 +39,7 @@ with st.container(border=True):
 
 if generate:
     if not product_id.strip():
-        st.warning("Saisissez un identifiant produit.")
+        st.warning("Saisissez une référence produit.")
     else:
         try:
             result = generate_forecasts(

@@ -34,16 +34,18 @@ Cette matrice sert de référence pour le raccordement de l'interface Streamlit 
 
 Les références observées dans les archives M2 sont de la forme `10002`, `10002R`, etc. (codes produit du dataset source). Les types de mouvement présents sont `entree`, `sortie` et `retour`, à quantité positive.
 
-## 3. Clé produit à harmoniser
+## 3. Référence produit unifiée
 
-| Source | Exemple observé | Remarque |
+Convention retenue dans la branche M5 : **`produits.reference` (M1/M2, ex. `10002`) est l'unique référence produit**. Les autres champs (`reference_produit`, `product_id`, `product_reference`, `id_produit`) doivent transporter la même valeur.
+
+| Source | Champ | Règle M5 |
 |---|---|---|
-| M2 / M1 | `10002` | Référence naturelle issue de `produits.csv` |
-| M1 (jeu de démonstration) | `ALI-001` | Référence fictive utilisée par le backend de démonstration |
-| M3 | `product_id` de `training_data.csv` | Doit reprendre la référence produit retenue |
-| M4 | `P-003` (démo) | Doit reprendre la référence produit retenue |
+| M2 / M1 | `reference`, `reference_produit` | Valeur de référence, ex. `10002` |
+| M3 | `product_id`, `id_produit` | Même valeur que `reference`, ex. `10002` |
+| M4 | `product_reference` | Même valeur que `reference`, ex. `10002` |
+| Frontend M5 | Affichage, recherche, prévisions | Utilise uniquement cette référence ; aucune référence fictive (`ALI-001`, `P001`, `P-003`) n'est codée en dur |
 
-Décision attendue avec M1/M3/M4 : une référence unique par produit (probablement `produits.reference`), un identifiant technique PostgreSQL séparé, et la même date de référence pour les stocks, prévisions et alertes.
+Les API de démonstration M1 et M4 peuvent encore renvoyer leurs propres références tant qu'elles ne sont pas raccordées aux données M2/PostgreSQL : l'interface affiche alors ces valeurs telles quelles, sans les réécrire.
 
 ## 4. Limites connues
 

@@ -41,7 +41,7 @@ def test_get_health_calls_m1_health():
 
 
 def test_get_products_forwards_search_and_returns_list():
-    produits = [{"reference": "ALI-001"}]
+    produits = [{"reference": "10002"}]
     with patch.object(api_client.requests, "get", return_value=FakeResponse(payload=produits)) as get:
         assert api_client.get_products(recherche="ali") == produits
 
@@ -92,21 +92,21 @@ def test_get_recent_movements_sends_limit():
 def test_generate_forecasts_posts_contract_payload():
     payload = {"previsions": []}
     with patch.object(api_client.requests, "post", return_value=FakeResponse(payload=payload)) as post:
-        assert api_client.generate_forecasts(product_ids=["ALI-001"], horizon=14, freq="W") == payload
+        assert api_client.generate_forecasts(product_ids=["10002"], horizon=14, freq="W") == payload
 
     post.assert_called_once_with(
         "http://m1.test/api/forecasts/generate",
-        json={"product_ids": ["ALI-001"], "horizon": 14, "freq": "W"},
+        json={"product_ids": ["10002"], "horizon": 14, "freq": "W"},
         timeout=api_client.TIMEOUT_SECONDS,
     )
 
 
 def test_get_product_forecast_encodes_product_id():
     with patch.object(api_client.requests, "get", return_value=FakeResponse(payload={})) as get:
-        api_client.get_product_forecast("P/001", horizon=7)
+        api_client.get_product_forecast("10002/R", horizon=7)
 
     get.assert_called_once_with(
-        "http://m1.test/api/forecasts/P%2F001",
+        "http://m1.test/api/forecasts/10002%2FR",
         params={"horizon": 7},
         timeout=api_client.TIMEOUT_SECONDS,
     )

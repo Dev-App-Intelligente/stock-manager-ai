@@ -167,7 +167,7 @@ def test_previsions_displays_forecast_when_m3_available():
     response = {
         "forecasts": [
             {
-                "id_produit": "P001",
+                "id_produit": "10002",
                 "modele": "Holt-Winters",
                 "points": [
                     {
