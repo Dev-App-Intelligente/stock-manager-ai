@@ -12,9 +12,16 @@
 [data-testid="stHeader"] { background: rgba(245, 247, 251, .88); }
 [data-testid="stMainBlockContainer"] { padding-top: 2rem; max-width: 1440px; }
 [data-testid="stSidebar"] { background: var(--navy); }
-[data-testid="stSidebar"] * { color: #e7eef8; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #e7eef8; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: #b8c7da; }
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a { color: #d7e2f0; }
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] p { color: inherit; }
+[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] { background: rgba(255,255,255,.10); color: #ffffff; }
+[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button { color: #e7eef8; background: transparent; border: none; }
+[data-testid="stSidebar"] div.stButton > button { background: rgba(255,255,255,.08); color: #f0f5fb; border: 1px solid rgba(255,255,255,.24); }
+[data-testid="stSidebar"] div.stButton > button:hover { background: rgba(255,255,255,.15); color: #ffffff; border-color: rgba(255,255,255,.38); }
+[data-testid="stSidebar"] div.stButton > button p { color: inherit; }
 [data-testid="stSidebar"] hr { border-color: rgba(255,255,255,.14); }
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #b8c7da; }
 
 .page-hero { margin: .25rem 0 1.55rem; }
 .page-eyebrow { color: #148d7e; font-size: .74rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; margin-bottom: .45rem; }
@@ -29,7 +36,7 @@
 [data-testid="stVerticalBlockBorderWrapper"] { background: var(--surface); border-color: var(--line); border-radius: 14px; }
 [data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 [data-testid="stTextInput"] input, [data-testid="stSelectbox"] [data-baseweb="select"] > div { border-radius: 9px; }
-div.stButton > button { border-radius: 9px; border: 1px solid rgba(255,255,255,.22); font-weight: 650; }
+div.stButton > button { border-radius: 9px; border: 1px solid var(--line); font-weight: 650; }
 .section-heading { color: var(--ink); font-size: 1.08rem; font-weight: 720; letter-spacing: -.02em; margin-bottom: .2rem; }
 .section-caption { color: var(--muted); font-size: .87rem; margin-bottom: .8rem; }
 .dashboard-topbar { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .82rem; }

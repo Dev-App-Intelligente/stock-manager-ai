@@ -9,6 +9,7 @@ WORKDIR /app
 COPY frontend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY .streamlit/ ./.streamlit/
 COPY frontend/ ./
 
 EXPOSE 8501
