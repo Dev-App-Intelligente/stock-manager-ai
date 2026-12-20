@@ -14,8 +14,12 @@ pip install -r requirements.txt
 Le fichier `.env` à la racine du projet doit contenir :
 
 ```
-DATABASE_URL=postgresql://stock_user:VOTRE_MOT_DE_PASSE@localhost:5432/stock_db
+DATABASE_URL=postgresql://stock_user:VOTRE_MOT_DE_PASSE@localhost:5433/stock_db
 ```
+
+Le conteneur Docker `stock_db` publie PostgreSQL sur le port **5433** de l'hôte
+(`5433:5432` dans `docker-compose.yml`), pour éviter un conflit avec une
+installation PostgreSQL locale sur 5432.
 
 ## Lancement
 
