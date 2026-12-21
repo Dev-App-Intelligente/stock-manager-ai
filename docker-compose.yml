@@ -1,18 +1,72 @@
-# Interface Streamlit uniquement pour l'instant.
-# Les services PostgreSQL et FastAPI seront ajoutes ici apres fusion des
-# branches M1/M3/M4 dans main, avec les variables d'environnement M1.
-name: stock-manager-ai
-
 services:
+  db:
+    image: postgres:16
+    container_name: stock-manager-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stock_db}
+      POSTGRES_USER: ${POSTGRES_USER:-stock_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_moi}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stock_user} -d ${POSTGRES_DB:-stock_db}"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: stock-manager-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-stock_user}:${POSTGRES_PASSWORD:-change_moi}@db:5432/${POSTGRES_DB:-stock_db}
+      FORECAST_ARTIFACTS_DIR: /app/artifacts/forecasting
+      FORECAST_RESULTS_DIR: /app/results
+      FORECAST_METRICS_FILE: /app/results/metrics.csv
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+      - ./results:/app/results:ro
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
+      interval: 10s
+      retries: 5
+
   ui:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+    container_name: stock-manager-ui
+    restart: unless-stopped
+    environment:
+      STOCK_API_URL: http://api:8000
+      M4_API_URL: http://api:8000
     ports:
       - "${UI_PORT:-8501}:8501"
-    environment:
-      STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://host.docker.internal:8000}
-      M4_API_URL: ${DOCKER_M4_API_URL:-http://host.docker.internal:8001}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=3)"
+      interval: 10s
+      retries: 5
+
+volumes:
+  pgdata:

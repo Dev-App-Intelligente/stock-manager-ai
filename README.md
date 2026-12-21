@@ -1,57 +1,38 @@
-# Stock Manager AI — Application & intégration
+# Stock Manager AI - Assistant intelligent de gestion des stocks
 
-Branche de travail de Taha El RHAYYATE (M5) : interface Streamlit, client d'API et intégration progressive des modules.
+Branche d'intégration : backend commun FastAPI (M1 + M3 + M4), interface
+Streamlit (M5) et PostgreSQL.
 
-## Structure
+Le détail des services et des endpoints est documenté dans
+`docs/integration_matrix.md`.
 
-```text
-frontend/
-├── Dockerfile              # Image de l'interface Streamlit
-├── Home.py                 # Tableau de bord
-├── pages/                  # Écrans Streamlit
-└── services/api_client.py  # Communication avec FastAPI
-
-tests/unit/                 # Tests client API et pages (sans service démarré)
-docs/integration_matrix.md  # Contrats, endpoints et clés produit à harmoniser
-docker-compose.yml          # Lancement de l'interface en conteneur
-```
-
-Le backend M1 fourni par Rania est actuellement utilisé comme référence externe ; il n'est pas copié dans cette branche. Le frontend s'appuie sur son contrat documenté : `/health`, `/produits`, `/stock/resume` et `/stock/etat`.
-
-## Démarrer l'interface
+## Démarrage rapide avec Docker
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r frontend/requirements.txt
-$env:STOCK_API_URL = "http://localhost:8000"
-streamlit run frontend/Home.py
+Copy-Item .env.example .env
+docker compose up --build
 ```
 
-Le backend FastAPI doit être lancé séparément sur l'adresse configurée par `STOCK_API_URL`.
-Les pages Alertes et Recommandations utilisent temporairement l'API de démonstration M4, configurée par `M4_API_URL` (par défaut `http://localhost:8001`). Ses CSV ne sont pas encore synchronisés avec PostgreSQL M1.
+- Interface : http://localhost:8501
+- API commune : http://localhost:8000/docs
+- PostgreSQL : localhost:5433
 
-## Lancer l'interface avec Docker
+## Démarrage local
 
 ```powershell
-docker compose up --build ui
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+cd backend
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-Le conteneur `ui` expose Streamlit sur `http://localhost:8501` et contacte les API de l'hôte via `host.docker.internal` (`DOCKER_STOCK_API_URL` et `DOCKER_M4_API_URL` pour les surcharger). Les services PostgreSQL et backend seront ajoutés au `docker-compose.yml` après fusion des branches M1/M3/M4.
+Puis, dans un autre terminal :
 
-## Configuration
-
-Copier `.env.example` en `.env` pour documenter localement l'adresse de l'API. Ne jamais committer `.env` ni les secrets.
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run frontend/Home.py
+```
 
 ## Tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest tests/unit
 ```
-
-Les tests simulent les réponses HTTP : aucun service ni base de données ne doit être démarré.
-
-## Travail Git
-
-Les changements sont développés sur une branche dédiée, testés, puis proposés par Pull Request. Les documents de référence personnels ne font pas partie du dépôt.

@@ -1,0 +1,49 @@
+stages:
+  validation_stock:
+    cmd: python scripts/import_anas.py --archive data/M2_donnees_stock.zip 
+      --check-only --report reports/validation_stock.json
+    deps:
+    - scripts/import_anas.py
+    - data/M2_donnees_stock.zip
+    outs:
+    - reports/validation_stock.json
+
+  validation_ml:
+    cmd: python scripts/validate_ml_data.py
+    deps:
+    - scripts/validate_ml_data.py
+    - data/M2_donnees_stock.zip
+    - data/M2_features.zip
+    - data/M2_donnees_entrainement.zip
+    - reports/validation_stock.json
+    outs:
+    - reports/validation_ml.json
+  preparation_training:
+    cmd: python scripts/prepare_training_data.py
+    deps:
+    - data/M2_donnees_entrainement.zip
+    - reports/validation_ml.json
+    - scripts/prepare_training_data.py
+    outs:
+    - data/prepared/training_data.csv
+  entrainement_modeles:
+    cmd: python -m scripts.train_dvc
+    deps:
+    - data/prepared/training_data.csv
+    - forecasting
+    - requirements-forecasting.txt
+    - scripts/train_dvc.py
+    params:
+    - training
+    outs:
+    - artifacts/forecasting
+    - results/forecasting
+  evaluation_modeles:
+    cmd: python scripts/evaluate_dvc.py
+    deps:
+    - reports/validation_ml.json
+    - results/forecasting/metrics.csv
+    - scripts/evaluate_dvc.py
+    metrics:
+    - reports/forecast_metrics.json:
+        cache: false

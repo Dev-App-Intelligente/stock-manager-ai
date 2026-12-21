@@ -12,5 +12,10 @@ venv/
 
 # Outils / sorties locales
 .pytest_cache/
+.ipynb_checkpoints/
 .streamlit/secrets.toml
 *.log
+
+# Données locales et mappings
+data/raw/
+data/mapping_produits.csv

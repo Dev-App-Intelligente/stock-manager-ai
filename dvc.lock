@@ -1,0 +1,127 @@
+schema: '2.0'
+stages:
+  validation_stock:
+    cmd: python scripts/import_anas.py --archive data/M2_donnees_stock.zip 
+      --check-only --report reports/validation_stock.json
+    deps:
+    - path: data/M2_donnees_stock.zip
+      hash: md5
+      md5: 734a24bb65d4add85824b9beaab8742e
+      size: 5520613
+    - path: scripts/import_anas.py
+      hash: md5
+      md5: 67217d073ef55f19b2b55dd0d9c7e3d9
+      size: 20087
+    outs:
+    - path: reports/validation_stock.json
+      hash: md5
+      md5: 469c873ddd498c2cd054e1bfc60802d3
+      size: 463
+  validation_ml:
+    cmd: python scripts/validate_ml_data.py
+    deps:
+    - path: data/M2_donnees_entrainement.zip
+      hash: md5
+      md5: 27073ff9abf3fcc3ff870e9f7011de47
+      size: 6911440
+    - path: data/M2_donnees_stock.zip
+      hash: md5
+      md5: 734a24bb65d4add85824b9beaab8742e
+      size: 5520613
+    - path: data/M2_features.zip
+      hash: md5
+      md5: f7ba754e1945c1f0ecff725ebe313fe0
+      size: 27621456
+    - path: reports/validation_stock.json
+      hash: md5
+      md5: 469c873ddd498c2cd054e1bfc60802d3
+      size: 463
+    - path: scripts/validate_ml_data.py
+      hash: md5
+      md5: 845e458faf914723ab78d089cc249f2a
+      size: 5824
+    outs:
+    - path: reports/validation_ml.json
+      hash: md5
+      md5: 82de8cd90fa79fea2a68e96037248cc4
+      size: 783
+  preparation_training:
+    cmd: python scripts/prepare_training_data.py
+    deps:
+    - path: data/M2_donnees_entrainement.zip
+      hash: md5
+      md5: 27073ff9abf3fcc3ff870e9f7011de47
+      size: 6911440
+    - path: reports/validation_ml.json
+      hash: md5
+      md5: 82de8cd90fa79fea2a68e96037248cc4
+      size: 783
+    - path: scripts/prepare_training_data.py
+      hash: md5
+      md5: 64f505a0b14d00fd920755e25655fba7
+      size: 1028
+    outs:
+    - path: data/prepared/training_data.csv
+      hash: md5
+      md5: 1654f042316fece4b3c02df8de3b1530
+      size: 22966570
+  entrainement_modeles:
+    cmd: python -m scripts.train_dvc
+    deps:
+    - path: data/prepared/training_data.csv
+      hash: md5
+      md5: 1654f042316fece4b3c02df8de3b1530
+      size: 22966570
+    - path: forecasting
+      hash: md5
+      md5: 65a39de3cfe5d20b2d34cfec91187a8a.dir
+      size: 152887
+      nfiles: 22
+    - path: requirements-forecasting.txt
+      hash: md5
+      md5: d553a028dde12465895dc228d8f61903
+      size: 143
+    - path: scripts/train_dvc.py
+      hash: md5
+      md5: aff19c8cbf736c6a680fc00b74da931a
+      size: 1732
+    params:
+      params.yaml:
+        training:
+          max_products: 3
+          test_size: 30
+          validation_size: 30
+          folds: 3
+          fold_horizon: 30
+          random_state: 42
+    outs:
+    - path: artifacts/forecasting
+      hash: md5
+      md5: c2a8ee328745d895805859094a0bf703.dir
+      size: 107094
+      nfiles: 6
+    - path: results/forecasting
+      hash: md5
+      md5: ee50f00444557e277eb711d6996c6966.dir
+      size: 2965
+      nfiles: 2
+  evaluation_modeles:
+    cmd: python scripts/evaluate_dvc.py
+    deps:
+    - path: reports/validation_ml.json
+      hash: md5
+      md5: 82de8cd90fa79fea2a68e96037248cc4
+      size: 783
+    - path: results/forecasting/metrics.csv
+      hash: md5
+      md5: d56a0a863d204588c977e3bb27dfac06
+      size: 341
+    - path: scripts/evaluate_dvc.py
+      hash: md5
+      md5: 9548d9ce7f1056a2d4fb2a89bb6cd61c
+      size: 1524
+    outs:
+    - path: reports/forecast_metrics.json
+      hash: md5
+      md5: 67cd8c9c3aef170ae28f2058cd0de7d3
+      size: 394
