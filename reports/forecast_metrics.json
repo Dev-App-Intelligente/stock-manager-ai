@@ -1,15 +1,15 @@
 {
   "produits_disponibles": 1855,
-  "produits_evalues": 3,
-  "entrainements_reussis": 3,
+  "produits_evalues": 5,
+  "entrainements_reussis": 5,
   "entrainements_echoues": 0,
-  "couverture_pct": 0.1617,
-  "mae_produits_valides": 3,
-  "mae_moyenne": 1.031746,
-  "rmse_produits_valides": 3,
-  "rmse_moyenne": 3.843853,
-  "mape_produits_valides": 1,
-  "mape_moyenne": 97.777778,
-  "wape_produits_valides": 1,
-  "wape_moyenne": 107.973422
+  "couverture_pct": 0.2695,
+  "mae_produits_valides": 5,
+  "mae_moyenne": 2.908571,
+  "rmse_produits_valides": 5,
+  "rmse_moyenne": 5.810815,
+  "mape_produits_valides": 3,
+  "mape_moyenne": 105.48876,
+  "wape_produits_valides": 3,
+  "wape_moyenne": 120.118125
 }
