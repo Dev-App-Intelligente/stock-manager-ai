@@ -33,5 +33,18 @@ data/processed/
 .idea/
 data/dataset/
 
-#other
+# Résultats générés / non nécessaires au fonctionnement de M3
+results/figures/
+
+# Système / logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Documentation locale et notebooks non nécessaires à l'intégration M3
+README-v1.md
+README-v2.md
+docs/
+notebooks/
 explain.md
+
