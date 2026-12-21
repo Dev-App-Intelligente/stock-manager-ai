@@ -38,3 +38,12 @@ stages:
     outs:
     - artifacts/forecasting
     - results/forecasting
+  evaluation_modeles:
+    cmd: python scripts/evaluate_dvc.py
+    deps:
+    - reports/validation_ml.json
+    - results/forecasting/metrics.csv
+    - scripts/evaluate_dvc.py
+    metrics:
+    - reports/forecast_metrics.json:
+        cache: false
