@@ -58,8 +58,8 @@ stages:
       size: 783
     - path: scripts/prepare_training_data.py
       hash: md5
-      md5: 64f505a0b14d00fd920755e25655fba7
-      size: 1028
+      md5: b6cbae71f0f8cee02652895e11c17890
+      size: 997
     outs:
     - path: data/prepared/training_data.csv
       hash: md5
@@ -74,17 +74,17 @@ stages:
       size: 22966570
     - path: forecasting
       hash: md5
-      md5: 65a39de3cfe5d20b2d34cfec91187a8a.dir
-      size: 152887
-      nfiles: 22
+      md5: 4110db6aa39344a1205cd445a99fe65e.dir
+      size: 65889
+      nfiles: 12
     - path: requirements-forecasting.txt
       hash: md5
       md5: d553a028dde12465895dc228d8f61903
       size: 143
     - path: scripts/train_dvc.py
       hash: md5
-      md5: aff19c8cbf736c6a680fc00b74da931a
-      size: 1732
+      md5: 7a2d52f89ee8006307f13f3af5c7463b
+      size: 1674
     params:
       params.yaml:
         training:
@@ -97,7 +97,7 @@ stages:
     outs:
     - path: artifacts/forecasting
       hash: md5
-      md5: 9c1b048006dbdf4054a0d0b4ddfd42da.dir
+      md5: bab292da3806a182f303ad49e0093ef0.dir
       size: 178824
       nfiles: 10
     - path: results/forecasting
@@ -118,8 +118,8 @@ stages:
       size: 539
     - path: scripts/evaluate_dvc.py
       hash: md5
-      md5: 9548d9ce7f1056a2d4fb2a89bb6cd61c
-      size: 1524
+      md5: 44720eeea5607ac2ea372fe97115ff52
+      size: 1470
     outs:
     - path: reports/forecast_metrics.json
       hash: md5
