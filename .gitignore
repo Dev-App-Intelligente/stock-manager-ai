@@ -22,9 +22,7 @@ mlartifacts/
 mlruns/
 
 # Données
-data/raw/
-data/processed/
-
+data
 # Environnement
 .env
 
