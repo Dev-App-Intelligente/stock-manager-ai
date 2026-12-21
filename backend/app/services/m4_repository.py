@@ -9,7 +9,7 @@ convention d'intégration M5.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -50,22 +50,6 @@ class SqlAlchemyM4Repository:
             active=not produit.archive,
         )
 
-    @staticmethod
-    def _to_movement(mouvement: Mouvement) -> Movement | None:
-        movement_type = _MOVEMENT_TYPES.get(str(mouvement.type).lower())
-        if movement_type is None:
-            return None
-        return Movement(
-            id=str(mouvement.id),
-            product_id=mouvement.produit.reference,
-            type=movement_type,
-            quantity=float(mouvement.quantite),
-            date=mouvement.date_mouvement.date()
-            if hasattr(mouvement.date_mouvement, "date")
-            else mouvement.date_mouvement,
-            comment=mouvement.commentaire,
-        )
-
     # ------------------------------------------------------------------
     # Contrat DataRepository
     # ------------------------------------------------------------------
@@ -83,27 +67,50 @@ class SqlAlchemyM4Repository:
             return self._to_product(produit) if produit is not None else None
 
     def movements(self, product_id: str | None = None) -> list[Movement]:
+        """Mouvements M1 projetés vers le contrat M4.
+
+        Sélection ciblée des colonnes utiles pour éviter de charger l'objet
+        ORM complet (et ses relations) pour chaque ligne.
+        """
         with self._session_factory() as session:
             requete = (
-                select(Mouvement)
+                select(
+                    Mouvement.id,
+                    Mouvement.type,
+                    Mouvement.quantite,
+                    Mouvement.date_mouvement,
+                    Mouvement.commentaire,
+                    Produit.reference,
+                )
                 .join(Produit, Mouvement.id_produit == Produit.id)
                 .order_by(Mouvement.date_mouvement, Mouvement.id)
             )
             if product_id is not None:
                 requete = requete.where(Produit.reference == product_id)
-            mouvements = session.scalars(requete).all()
+
             result: list[Movement] = []
-            for mouvement in mouvements:
-                mapped = self._to_movement(mouvement)
-                if mapped is not None:
-                    result.append(mapped)
+            for row in session.execute(requete):
+                movement_type = _MOVEMENT_TYPES.get(str(row.type).lower())
+                if movement_type is None:
+                    continue
+                date_mouvement = row.date_mouvement
+                if isinstance(date_mouvement, datetime):
+                    date_mouvement = date_mouvement.date()
+                result.append(
+                    Movement(
+                        id=str(row.id),
+                        product_id=row.reference,
+                        type=movement_type,
+                        quantity=float(row.quantite),
+                        date=date_mouvement,
+                        comment=row.commentaire,
+                    )
+                )
             return result
 
     def forecasts(self, product_id: str | None = None) -> list[ForecastPoint]:
+        """Dernières prévisions M3 par produit, projetées vers le contrat M4."""
         with self._session_factory() as session:
-            base = select(Prevision).join(Produit, Prevision.id_produit == Produit.id)
-            if product_id is not None:
-                base = base.where(Produit.reference == product_id)
             latest_query = select(func.max(Prevision.date_calcul))
             if product_id is not None:
                 latest_query = latest_query.join(
@@ -112,21 +119,31 @@ class SqlAlchemyM4Repository:
             latest = session.scalar(latest_query)
             if latest is None:
                 return []
-            rows = session.scalars(
-                base.where(Prevision.date_calcul == latest).order_by(Prevision.date_prevue)
-            ).all()
+
+            requete = (
+                select(
+                    Produit.reference,
+                    Prevision.date_prevue,
+                    Prevision.quantite_prevue,
+                    Prevision.borne_inf,
+                    Prevision.borne_sup,
+                    Prevision.modele,
+                )
+                .join(Produit, Prevision.id_produit == Produit.id)
+                .where(Prevision.date_calcul == latest)
+                .order_by(Prevision.date_prevue)
+            )
+            if product_id is not None:
+                requete = requete.where(Produit.reference == product_id)
+
             return [
                 ForecastPoint(
-                    product_id=row.produit.reference,
+                    product_id=row.reference,
                     date=row.date_prevue,
                     quantity=float(row.quantite_prevue),
                     lower=float(row.borne_inf) if row.borne_inf is not None else None,
                     upper=float(row.borne_sup) if row.borne_sup is not None else None,
                     model=row.modele,
                 )
-                for row in rows
+                for row in session.execute(requete)
             ]
-
-
-# Réexport pratique pour les tests
-__all__ = ["SqlAlchemyM4Repository", "date"]

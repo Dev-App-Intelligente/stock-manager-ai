@@ -182,7 +182,7 @@ def _stored_forecast(
     )
 
 
-def _result_to_db(db: Session, product_id: str) -> Produit | None:
+def _find_product(db: Session, product_id: str) -> Produit | None:
     return db.scalar(select(Produit).where(Produit.reference == product_id))
 
 
@@ -203,6 +203,7 @@ def generate_forecasts(
 
     available_models = set(service.list_products())
     errors: list[dict] = []
+    produits_par_reference: dict[str, Produit] = {}
 
     if payload.product_ids is None:
         if not available_models:
@@ -222,9 +223,9 @@ def generate_forecasts(
             .where(Produit.reference.in_(available_models), Produit.archive.is_(False))
             .order_by(Produit.reference)
         ).all()
-        target_ids = [p.reference for p in produits]
-        known_refs = {p.reference for p in produits}
-        for model_ref in sorted(available_models - known_refs):
+        produits_par_reference = {p.reference: p for p in produits}
+        target_ids = sorted(produits_par_reference)
+        for model_ref in sorted(available_models - set(produits_par_reference)):
             errors.append(
                 {
                     "product_id": model_ref,
@@ -232,13 +233,19 @@ def generate_forecasts(
                 }
             )
     else:
-        target_ids = [str(product_id) for product_id in payload.product_ids]
+        # Dédoublonne en conservant l'ordre demandé pour éviter des insertions en double.
+        target_ids = list(dict.fromkeys(str(product_id) for product_id in payload.product_ids))
+        if target_ids:
+            produits = db.scalars(
+                select(Produit).where(Produit.reference.in_(target_ids))
+            ).all()
+            produits_par_reference = {p.reference: p for p in produits}
 
     generated_at = _naive_now()
     forecasts: list[ProductForecast] = []
 
     for product_id in target_ids:
-        produit = _result_to_db(db, product_id)
+        produit = produits_par_reference.get(product_id)
         if produit is None:
             errors.append(
                 {
@@ -333,7 +340,7 @@ def get_product_forecast(
     db: Session = Depends(get_db),
     service: ForecastService = Depends(get_forecast_service),
 ) -> ProductForecast:
-    produit = _result_to_db(db, product_id)
+    produit = _find_product(db, product_id)
     if produit is None:
         raise HTTPException(status_code=404, detail="Produit inconnu dans le référentiel M1.")
 

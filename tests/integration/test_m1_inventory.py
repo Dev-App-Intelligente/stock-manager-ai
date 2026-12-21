@@ -6,7 +6,11 @@ Lancement depuis la racine du projet :  pytest -v
 
 # ---------------------------------------------------------------- Système
 def test_health(client):
-    assert client.get("/health").json() == {"status": "ok", "database": "ok"}
+    assert client.get("/health").json() == {
+        "status": "ok",
+        "database": "ok",
+        "modules": ["M1", "M3", "M4"],
+    }
 
 
 # ---------------------------------------------------------------- Produits (M1.3)
