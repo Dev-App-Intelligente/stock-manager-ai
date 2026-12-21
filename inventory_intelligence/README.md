@@ -20,7 +20,7 @@ charges et les taches **M4.1 a M4.10**.
 | M4.7 | Moteur de reapprovisionnement | `replenishment.build_recommendation` (EOQ, date) |
 | M4.8 | Priorisation | `stock_analysis._priority_score` (score 0-100) |
 | M4.9 | Explicabilite | champ `justification` + `metrics` / `explanation` |
-| M4.10 | Tests metier | `tests/unit` + `tests/integration` (67 tests) |
+| M4.10 | Tests metier | `tests/unit` + `tests/integration` (79 tests) |
 
 ## 2. Arborescence
 
@@ -29,6 +29,7 @@ inventory_intelligence/
 ├── config.py              # seuils parametrables (niveau de service, couverture max...)
 ├── schemas.py             # modeles Pydantic (contrats de donnees)
 ├── repository.py          # protocole d'acces aux donnees + implementation CSV/in-memory
+├── dataset_loader.py      # adaptateur du dataset reel M2 (dataset/ -> contrats M4)
 ├── stock_analysis.py      # M4.1 - M4.5 (calculs purs, sans base de donnees)
 ├── alert_engine.py        # M4.6, M4.8, M4.9
 ├── replenishment.py       # M4.7, F19, F21 (regroupement, export CSV)
@@ -88,6 +89,69 @@ pytest tests -q
 > Le jeu de demonstration est **relatif a la date du jour** : regenerer les CSV
 > avant une soutenance (`--as-of AAAA-MM-JJ` pour une date precise).
 
+### 4.1 Utiliser le dataset reel M2 (`dataset/`)
+
+Le dossier `dataset/` (fourni par M2) est ignore par git (volumineux, un CSV
+depasse 100 Mo). Le module s'y branche via `dataset_loader.py` :
+
+```bash
+# Dataset complet en mode hybride (demande nettoyee M2 + repli sorties brutes)
+python -m inventory_intelligence.cli --dataset-m2 dataset --limit 20
+
+# Perimetre restreint aux 1855 produits couverts par la demande nettoyee M2
+python -m inventory_intelligence.cli --dataset-m2 dataset \
+    --demand-source training --only-with-history --limit 20
+
+# Analyse d'un produit (ex. produit 23843, pic atypique) en JSON
+python -m inventory_intelligence.cli --dataset-m2 dataset --product 23843
+
+# Export CSV des recommandations + previsions M3 optionnelles
+python -m inventory_intelligence.cli --dataset-m2 dataset \
+    --forecasts previsions_m3.csv --export-csv /tmp/commandes.csv
+
+# En Python
+from inventory_intelligence.dataset_loader import load_m2_dataset
+repo, info = load_m2_dataset("dataset")
+```
+
+**Mapping des donnees M2** (detaille dans `dataset_loader.py`) :
+
+| Fichier M2 | Utilisation M4 |
+|---|---|
+| `M2_donnees_stock/produits.csv` | `Product` (`reference` -> `id`, `designation`, `categorie`, `prix_unitaire`, `delai_livraison`, `stock_actuel`, `id_fournisseur`) |
+| `M2_donnees_stock/fournisseurs.csv` | `supplier_name` (jointure sur `id_fournisseur`) |
+| `M2_donnees_stock/mouvements.csv` | types `entree/sortie/retour` -> `ENTREE/SORTIE/RETOUR`, dates `AAAA-MM-JJ HH:MM:SS` -> jour |
+| `M2_donnees_entrainement/training_data.csv` | demande journaliere **nettoyee** (`product_id, date, demand`) -> mouvements `SORTIE` (jours > 0 uniquement, zero-fill par le moteur) |
+
+**Strategie de demande (`--demand-source`)** :
+
+* `auto` (defaut) : pour les 1 855 produits presents dans `training_data.csv`,
+  la serie nettoyee M2 fait foi (jours aberrants ecretes, jours a 0 inclus) ;
+  pour les 3 022 produits absents (demande intermittente / historique court),
+  repli sur les sorties brutes de `mouvements.csv`. C'est le mode **hybride**.
+* `training` : uniquement la demande nettoyee M2. Avec `--only-with-history`,
+  le perimetre se limite aux 1 855 produits (ceux que M3 previsionne).
+* `raw` : uniquement les sorties brutes (pour comparer / diagnostiquer).
+
+**Garde-fous sur la demande** (valables dataset reel et demo) :
+
+* fenetre glissante de 90 jours se terminant a `as_of`, jours sans vente a 0 ;
+* un produit dont les dernieres ventes sortent de la fenetre n'est plus
+  considere comme actif (statut `SURSTOCK` dormant) ;
+* si l'existence observee est plus courte que `min_history_days` (21 jours,
+  ex. produit 23843 : reception + vente + retour de 80 995 unites le meme
+  jour), la fenetre standard de 90 jours est conservee pour ne pas extrapoler
+  un pic journalier isole ;
+* un stock nul sans aucun signe de demande (ni historique ni prevision) est
+  classe `OK` (produit dormant / catalogue), pas `RUPTURE`.
+
+**Chiffres de reference** sur le dataset M2 au 09/12/2011 (sans previsions M3,
+mode hybride, 4 877 produits) : statuts `SURSTOCK` 2 936, `SOUS_SEUIL` 793,
+`OK` 670, `RISQUE_RUPTURE` 301, `RUPTURE` 177 ; 4 207 alertes ; 1 271
+recommandations pour 2,18 M MAD ; valeur du stock 2,01 M MAD. Les sorties
+brutes seules (avant nettoyage M2) produisaient des recommandations absurdes
+(ex. produit 23843 : 957 560 unites).
+
 ## 5. Contrats de donnees
 
 ### 5.1 Fichiers / tables en entree
@@ -144,28 +208,42 @@ ROP = demande_moyenne * LT + SS
 
 * `z(95 %) = 1,645`, `z(99 %) = 2,326` ;
 * `sigma_LT` vaut par defaut 10 % du delai fournisseur (`default_lead_time_std_ratio`) ;
-* demande moyenne et ecart-type calcules sur `history_window_days` = 90 jours,
-  **jours sans vente inclus** (indispensable pour la demande intermittente).
+* demande moyenne et ecart-type calcules sur `history_window_days` = 90 jours
+  se terminant a `as_of`, **jours sans vente inclus** (indispensable pour la
+  demande intermittente) ;
+* fenetre tronquee a la premiere trace du produit, sauf si son existence
+  observee est inferieure a `min_history_days` (21 jours) : on garde alors la
+  fenetre de 90 jours pour ne pas extrapoler un pic isole ;
+* aucune vente sur la fenetre => demande moyenne nulle => produit dormant
+  (`SURSTOCK` s'il reste du stock, `OK` sinon).
 
 ### 6.2 Statuts (M4.4 / M4.5)
 
 | Statut | Regle |
 |---|---|
-| `RUPTURE` | stock actuel <= 0 |
-| `RISQUE_RUPTURE` | rupture projetee avant ou a la fin du delai de livraison (projection des previsions) |
+| `RUPTURE` | stock actuel <= 0 **et** demande > 0 (historique ou prevision) |
+| `RISQUE_RUPTURE` | rupture projetee avant ou a la fin du delai de livraison (projection des previsions), ou couverture <= delai |
 | `SOUS_SEUIL` | stock <= point de commande, ou dans la bande `ROP x 1,4` (information) |
-| `SURSTOCK` | couverture > 60 jours, ou stock > `stock_max`, ou rotation < 4/an, ou produit dormant |
-| `OK` | sinon |
+| `SURSTOCK` | couverture > 60 jours, ou stock > `stock_max`, ou rotation < 4/an, ou produit dormant (aucune demande sur la fenetre) |
+| `OK` | sinon (y compris stock nul sans aucune demande : produit dormant) |
 
 Projection : `stock(t) = stock_actuel + en_cours_de_commande - cumul(demande prevue)`.
 
 ### 6.3 Priorite (M4.8)
 
-Score 0-100. Pour les ruptures/risques :
-`60 % urgence (jours avant rupture vs delai/horizon) + 25 % impact financier
-(unites manquantes x prix) + 15 % delai fournisseur`.
-Pour les surstocks : `65 % capital immobilise + 35 % faiblesse de rotation`,
-**plafonne a 75** pour ne jamais depasser une rupture.
+Score 0-100 par **bandes de statut disjointes** (l'ordre metier est garanti :
+rupture > risque > sous seuil > surstock) :
+
+| Statut | Bande | Composition interne |
+|---|---|---|
+| `RUPTURE` | 86 - 100 | 65 % impact financier du deficit + 35 % delai fournisseur |
+| `RISQUE_RUPTURE` | 66 - 85 | 55 % urgence (jours avant rupture vs delai/horizon) + 30 % impact financier + 15 % delai |
+| `SOUS_SEUIL` | 51 - 65 | 50 % besoin immediat (stock <= ROP) + 30 % impact financier + 20 % delai |
+| `SURSTOCK` | 0 - 50 | 65 % capital immobilise + 35 % faiblesse de rotation |
+| `OK` | 0 | aucune priorite |
+
+Avec `impact = min(1, log1p(deficit_value) / log1p(echelle))` et
+`capital = min(1, excedent_value / echelle)` (`echelle` = 10 000 MAD par defaut).
 
 ### 6.4 Quantite et date de commande (M4.7)
 
@@ -246,3 +324,11 @@ Les erreurs metier sont mappees automatiquement : `NotFoundError` -> 404,
   perimetre (section 1.4 du cahier des charges).
 * Les textes (messages, justifications) sont en francais, conformement a
   l'exigence d'ergonomie.
+* Dataset M2 : `mouvements.csv` est brut (anomalies ponctuelles) et
+  `training_data.csv` est la serie nettoyee pour 1 855 produits ; le mode
+  hybride utilise la seconde en priorite et la premiere en repli. Les 8 champs
+  produit absents du dataset (voir section 4.1) prennent les valeurs par
+  defaut de `Thresholds`.
+* En l'absence de previsions M3 (pas encore livrees), la projection n'existe
+  pas et la demande moyenne x jours est utilisee en repli
+  (`forecast_complete=false` dans l'explication des recommandations).
