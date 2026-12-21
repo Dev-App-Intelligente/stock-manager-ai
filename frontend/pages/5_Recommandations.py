@@ -22,7 +22,10 @@ page_header(
     "Examinez les propositions du moteur M4, puis validez, ajustez ou rejetez une commande.",
     "AIDE À LA DÉCISION",
 )
-st.warning("Mode démonstration M4 : les propositions utilisent le jeu de démonstration du module, pas encore PostgreSQL M1.")
+st.warning(
+    "Les propositions sont calculées par M4 à partir des produits, mouvements et prévisions PostgreSQL. "
+    "Les décisions restent en mémoire tant que leur persistance n’est pas branchée."
+)
 
 status_options = {
     "Toutes": None,

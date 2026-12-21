@@ -1,27 +1,37 @@
 # Matrice d'intégration M5
 
-État des contrats réellement observés sur les branches et services au 20/12/2026.
+État des contrats réellement observés sur la branche d'intégration `integration/backend`
+(backend commun M1 + M3 + M4, PostgreSQL et interface Streamlit) au 21/12/2026.
 Cette matrice sert de référence pour le raccordement de l'interface Streamlit ; elle ne remplace pas les contrats de chaque module.
 
 ## 1. Services et endpoints
 
-| Module | Base locale | Endpoint | Usage M5 | État |
-|---|---|---|---|---|
-| M1 | `http://localhost:8000` | `GET /health` | Vérification de disponibilité | Vérifié |
-| M1 | `http://localhost:8000` | `GET /produits` | Liste et recherche produits (`recherche`) | Vérifié |
-| M1 | `http://localhost:8000` | `GET /stock/resume` | Indicateurs du tableau de bord | Vérifié |
-| M1 | `http://localhost:8000` | `GET /stock/etat` | État du stock (`categorie`, `fournisseur`) | Vérifié |
-| M1 | `http://localhost:8000` | `GET /mouvements` | Derniers mouvements (`limit`) | Vérifié |
-| M3 | `http://localhost:8000` | `POST /api/forecasts/generate` | Génération des prévisions | Non implémenté (501/404) |
-| M3 | `http://localhost:8000` | `GET /api/forecasts/{product_id}` | Prévision d'un produit (`horizon`) | Non implémenté (501/404) |
-| M3 | `http://localhost:8000` | `GET /api/forecasts/metrics` | Métriques de prévision (`product_id`) | Non implémenté (501/404) |
-| M4 | `http://localhost:8001` | `GET /api/v1/stock-intelligence/kpis` | KPI Stock Intelligence | Vérifié (démo) |
-| M4 | `http://localhost:8001` | `GET /api/v1/alerts` | Alertes (`level`, `status`) | Vérifié (démo) |
-| M4 | `http://localhost:8001` | `PATCH /api/v1/alerts/{id}/status` | Mise à jour d'une alerte | Vérifié (démo) |
-| M4 | `http://localhost:8001` | `GET /api/v1/recommendations` | Recommandations (`status`) | Vérifié (démo) |
-| M4 | `http://localhost:8001` | `GET /api/v1/recommendations/export.csv` | Export CSV | Vérifié (démo) |
-| M4 | `http://localhost:8001` | `POST /api/v1/recommendations/{id}/validate` | Validation | Vérifié (démo) |
-| M4 | `http://localhost:8001` | `POST /api/v1/recommendations/{id}/reject` | Rejet (`motif`) | Vérifié (démo) |
+Toutes les routes sont exposées par l'API commune FastAPI (`backend/app/main.py`) sur `http://localhost:8000`.
+
+| Module | Endpoint | Usage M5 | État |
+|---|---|---|---|
+| M1 | `GET /health` | Vérification de disponibilité (API + base) | Vérifié (Docker) |
+| M1 | `GET /produits` | Liste et recherche produits (`recherche`) | Vérifié (Docker) |
+| M1 | `GET /stock/resume` | Indicateurs du tableau de bord | Vérifié (Docker) |
+| M1 | `GET /stock/etat` | État du stock (`categorie`, `fournisseur`) | Vérifié (Docker) |
+| M1 | `GET /mouvements` | Derniers mouvements (`limit`) | Vérifié (Docker) |
+| M3 | `POST /api/forecasts/generate` | Génération des prévisions et persistance dans `previsions` | Vérifié (Docker, modèle `10002`) |
+| M3 | `GET /api/forecasts/{product_id}` | Prévision stockée, sinon générée à la demande (`horizon`) | Vérifié (Docker) |
+| M3 | `GET /api/forecasts/metrics` | Métriques de prévision lues dans `results/metrics.csv` (`product_id`) | Vérifié (Docker) |
+| M4 | `GET /api/v1/stock-intelligence/kpis` | KPI Stock Intelligence | Vérifié (Docker) |
+| M4 | `GET /api/v1/alerts` | Alertes (`level`, `status`) | Vérifié (Docker) |
+| M4 | `PATCH /api/v1/alerts/{id}/status` | Mise à jour d'une alerte | Vérifié (Docker) |
+| M4 | `GET /api/v1/recommendations` | Recommandations (`status`) | Vérifié (Docker) |
+| M4 | `GET /api/v1/recommendations/export.csv` | Export CSV | Vérifié (Docker) |
+| M4 | `POST /api/v1/recommendations/{id}/validate` | Validation | Vérifié (Docker) |
+| M4 | `POST /api/v1/recommendations/{id}/reject` | Rejet (`motif`) | Vérifié (Docker) |
+
+Précisions sur les routes M3 :
+
+- `POST /api/forecasts/generate` accepte `product_ids` (liste ou `null` = tout le catalogue modélisé), `horizon`, `freq` (`D`, `W`, `MS`) et `alpha`. `force_retrain=true` renvoie `400` : le réentraînement passe par le pipeline M3/DVC.
+- Un produit inconnu de M1 ou sans modèle entraîné est signalé dans `errors` sans bloquer les autres produits.
+- `GET /api/forecasts/metrics` saute les lignes sans MAE/RMSE ; `mape` et `wape` sont optionnels car certaines lignes réelles sont incomplètes.
+- Les routes M3 répondent `404` si le produit est absent du référentiel M1 et `503` si aucun modèle entraîné n'est disponible. Elles ne renvoient jamais de valeurs simulées.
 
 ## 2. Données M2 disponibles
 
@@ -45,28 +55,33 @@ Convention retenue dans la branche M5 : **`produits.reference` (M1/M2, ex. `1000
 | M4 | `product_reference` | Même valeur que `reference`, ex. `10002` |
 | Frontend M5 | Affichage, recherche, prévisions | Utilise uniquement cette référence ; aucune référence fictive (`ALI-001`, `P001`, `P-003`) n'est codée en dur |
 
-Les API de démonstration M1 et M4 peuvent encore renvoyer leurs propres références tant qu'elles ne sont pas raccordées aux données M2/PostgreSQL : l'interface affiche alors ces valeurs telles quelles, sans les réécrire.
+L'adaptateur PostgreSQL M4 (`backend/app/services/m4_repository.py`) applique cette convention : l'identifiant produit M4 est `produits.reference`. Les mouvements M1 (`entree`, `sortie`, `retour`, `ajustement`) sont convertis vers les types M4 et seules les sorties comptent comme demande.
 
 ## 4. Limites connues
 
-- Les routes M3 ne sont pas encore disponibles : la page Prévisions affiche un message explicite au lieu de résultats.
-- M4 fonctionne sur des CSV de démonstration ; le repository PostgreSQL/SQLAlchemy doit être fourni par M1.
-- Les pages Alertes et Recommandations signalent clairement le mode démonstration.
+- Les modèles M3 ne sont pas versionnés dans Git : sans entraînement préalable, les routes de prévision répondent explicitement par une erreur (`503` ou entrée dans `errors`). Les artefacts sont lus depuis `./artifacts/forecasting` monté dans le conteneur API.
+- Le jeu de démonstration M1 (`ALI-001`, etc.) et les références du dataset M2 (`10002`, etc.) ne sont pas encore alignés : l'import M2 dans PostgreSQL reste à exécuter pour un parcours complet sur le vrai catalogue.
+- M4 calcule ses alertes et recommandations à partir de PostgreSQL, mais les décisions (statuts, validations, rejets) restent en mémoire dans le processus API ; leur persistance dans les tables `alertes` et `recommandations` n'est pas encore branchée.
+- Les pages Alertes et Recommandations signalent ces limites.
 - Aucune donnée n'est inventée côté interface : chaque écran n'affiche que la réponse réelle des API.
 
 ## 5. Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest tests/unit
 ```
 
-Les tests du client API et des pages Streamlit simulent les réponses HTTP : ils ne nécessitent ni PostgreSQL ni les services M1/M3/M4 démarrés.
+Les tests unitaires du client API, des pages Streamlit, de M3 et de M4 simulent les réponses HTTP ou utilisent des données locales : ils ne nécessitent ni PostgreSQL ni les services démarrés. Les tests d'intégration M1 (`tests/unit/test_*.py` PostgreSQL) utilisent la base configurée par `DATABASE_URL` lorsqu'elle est disponible.
 
 ## 6. Conteneurisation
 
 | Élément | État |
 |---|---|
-| `frontend/Dockerfile` | Défini (Streamlit sur le port 8501, healthcheck) |
-| `docker-compose.yml` | Service `ui` validé avec `docker compose config` |
-| Services `db` et `api` | À ajouter après fusion des branches M1/M3/M4 dans `main` |
+| `backend/Dockerfile` + `backend/requirements-api.txt` | Image API commune (M1 + M3 + M4) sur le port 8000, healthcheck `/health` |
+| `frontend/Dockerfile` | Image Streamlit sur le port 8501, healthcheck `/_stcore/health` |
+| `docker-compose.yml` | Projet `stock-manager-ai-integration` : services `db` (PostgreSQL, port hôte 5433), `api` (8000), `ui` (8501) |
+| `db` | Scripts `database/init/*.sql` exécutés au premier démarrage ; volume `pgdata` |
+| `api` | Variables `DATABASE_URL`, `FORECAST_ARTIFACTS_DIR`, `FORECAST_RESULTS_DIR`, `FORECAST_METRICS_FILE` ; montages `./artifacts` et `./results` en lecture seule |
+| `ui` | `STOCK_API_URL=http://api:8000`, `M4_API_URL=http://api:8000` (API interne du réseau Compose) |
+| Ports surchargeables | `POSTGRES_PORT` (défaut 5433), `API_PORT` (défaut 8000), `UI_PORT` (défaut 8501) |

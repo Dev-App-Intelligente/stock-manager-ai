@@ -16,8 +16,13 @@ page_header(
 )
 
 st.info(
-    "L’interface suit le contrat M3. Pour l’instant, les routes Forecast de l’API ne sont pas encore "
-    "implémentées dans le backend intégré (elles répondent 501)."
+    "Les prévisions sont générées par le module M3 et enregistrées dans PostgreSQL. "
+    "Un modèle entraîné doit être disponible pour le produit demandé ; sinon l’API signale "
+    "explicitement l’absence de modèle au lieu d’afficher une valeur simulée."
+)
+st.caption(
+    "Les métriques proviennent du dernier entraînement M3 (`results/metrics.csv`). "
+    "La route de réentraînement n’est pas exposée par l’API : lancer le pipeline M3/DVC."
 )
 
 with st.container(border=True):

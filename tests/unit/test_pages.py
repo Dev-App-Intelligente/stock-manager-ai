@@ -150,17 +150,17 @@ def test_stocks_filters_state():
     assert list(at.dataframe[0].value["reference"]) == ["10002"]
 
 
-def test_previsions_reports_unimplemented_m3_route():
+def test_previsions_reports_api_error_without_fake_data():
     with patch(
         "services.api_client.generate_forecasts",
-        side_effect=ApiError("API (501) : Not implemented"),
+        side_effect=ApiError("API (503) : Aucun modèle entraîné pour ce produit."),
     ):
         at = AppTest.from_file(PREVISIONS, default_timeout=15)
         at.run()
         button(at, "Générer la prévision").click().run()
 
     assert not at.exception
-    assert any("501" in item.value for item in at.error)
+    assert any("503" in item.value for item in at.error)
 
 
 def test_previsions_displays_forecast_when_m3_available():
@@ -195,7 +195,7 @@ def test_alertes_displays_demo_warning_and_alerts():
     with patch("services.api_client.get_m4_alerts", return_value=[ALERT]):
         at = run_page(ALERTES)
 
-    assert any("démonstration" in item.value for item in at.warning)
+    assert any("PostgreSQL" in item.value for item in at.warning)
     assert len(at.dataframe) == 1
     assert any(metric.label == "Critiques" and metric.value == "1" for metric in at.metric)
 
@@ -227,7 +227,7 @@ def test_recommandations_displays_recommendation_and_export():
     ):
         at = run_page(RECOMMANDATIONS)
 
-    assert any("démonstration" in item.value for item in at.warning)
+    assert any("PostgreSQL" in item.value for item in at.warning)
     assert any(metric.label == "Propositions" and metric.value == "1" for metric in at.metric)
     assert len(at.dataframe) == 1
     assert len(at.download_button) == 1

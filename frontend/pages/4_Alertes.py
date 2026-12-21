@@ -14,7 +14,10 @@ page_header(
     "Priorisez les risques, consultez leur justification et suivez leur traitement.",
     "SURVEILLANCE",
 )
-st.warning("Mode démonstration M4 : ces alertes viennent du jeu de données CSV du module, pas encore de PostgreSQL M1.")
+st.warning(
+    "Les alertes sont calculées par M4 à partir des produits, mouvements et prévisions PostgreSQL. "
+    "Les décisions de statut restent en mémoire tant que leur persistance n’est pas branchée."
+)
 
 levels = {"Tous les niveaux": None, "Critique": "CRITIQUE", "Avertissement": "AVERTISSEMENT", "Information": "INFORMATION"}
 statuses = {"Tous les statuts actifs": None, "Nouvelle": "NOUVELLE", "Vue": "VUE", "Traitée": "TRAITEE", "Ignorée": "IGNOREE"}

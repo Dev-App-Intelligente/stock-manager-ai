@@ -43,7 +43,7 @@ class ForecastMetrics(BaseModel):
     mae: float
     rmse: float
     mape: float | None = None
-    wape: float
+    wape: float | None = None
     n_train: int
     n_test: int
     trained_at: datetime

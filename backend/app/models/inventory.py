@@ -1,8 +1,8 @@
 """Modèles SQLAlchemy du module M1 (correspondent aux tables de 01_schema.sql)."""
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
@@ -77,3 +77,32 @@ class Mouvement(Base):
     @property
     def reference_produit(self) -> str | None:
         return self.produit.reference if self.produit else None
+
+
+class Prevision(Base):
+    __tablename__ = "previsions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    id_produit: Mapped[int] = mapped_column(ForeignKey("produits.id", ondelete="CASCADE"))
+    date_prevue: Mapped[date] = mapped_column(Date)
+    quantite_prevue: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    borne_inf: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    borne_sup: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    modele: Mapped[str] = mapped_column(String(50))
+    date_calcul: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    produit: Mapped[Produit] = relationship(lazy="joined")
+
+
+class EvaluationModele(Base):
+    __tablename__ = "evaluations_modeles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    id_produit: Mapped[int] = mapped_column(ForeignKey("produits.id", ondelete="CASCADE"))
+    modele: Mapped[str] = mapped_column(String(50))
+    mae: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    rmse: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    wape: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    mape: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    selectionne: Mapped[bool] = mapped_column(Boolean, default=False)
+    date_calcul: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

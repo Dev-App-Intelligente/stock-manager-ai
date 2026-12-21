@@ -372,7 +372,10 @@ def train_product(
         "dataset_source": config.dataset_source,
         "dataset_sha256": config.dataset_sha256,
         "dataset_size_bytes": config.dataset_size_bytes,
-        "config": asdict(config),
+        "config": {
+            key: str(value) if isinstance(value, Path) else value
+            for key, value in asdict(config).items()
+        },
     }
     model_dir = config.artifacts_dir / product_id
     save_model(best_model, metadata, model_dir)
