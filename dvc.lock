@@ -88,7 +88,7 @@ stages:
     params:
       params.yaml:
         training:
-          max_products: 3
+          max_products: 5
           test_size: 30
           validation_size: 30
           folds: 3
@@ -97,13 +97,13 @@ stages:
     outs:
     - path: artifacts/forecasting
       hash: md5
-      md5: c2a8ee328745d895805859094a0bf703.dir
-      size: 107094
-      nfiles: 6
+      md5: 9c1b048006dbdf4054a0d0b4ddfd42da.dir
+      size: 178824
+      nfiles: 10
     - path: results/forecasting
       hash: md5
-      md5: ee50f00444557e277eb711d6996c6966.dir
-      size: 2965
+      md5: de6f67b6294fcc0fce56f86cdebb3f7b.dir
+      size: 5132
       nfiles: 2
   evaluation_modeles:
     cmd: python scripts/evaluate_dvc.py
@@ -114,8 +114,8 @@ stages:
       size: 783
     - path: results/forecasting/metrics.csv
       hash: md5
-      md5: d56a0a863d204588c977e3bb27dfac06
-      size: 341
+      md5: 5e83a895f02e536633281e99d889c729
+      size: 539
     - path: scripts/evaluate_dvc.py
       hash: md5
       md5: 9548d9ce7f1056a2d4fb2a89bb6cd61c
@@ -123,5 +123,5 @@ stages:
     outs:
     - path: reports/forecast_metrics.json
       hash: md5
-      md5: 67cd8c9c3aef170ae28f2058cd0de7d3
+      md5: fe3164fd463c1f39424cb2d764153b90
       size: 394
