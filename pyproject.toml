@@ -1,0 +1,20 @@
+[project]
+name = "dev-project-m3"
+version = "0.1.0"
+description = "Demand Forecasting module (M3) — Projet 09"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = [".venv", "notebooks", "results", "artifacts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+

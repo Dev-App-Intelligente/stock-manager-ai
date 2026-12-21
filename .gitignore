@@ -12,10 +12,18 @@ venv/
 
 # Outils / sorties locales
 .pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
+.coverage
+htmlcov/
 .streamlit/secrets.toml
 *.log
 
-# Données locales et mappings
+# Données locales, mappings et artefacts
 data/raw/
 data/mapping_produits.csv
+artifacts/
+mlflow.db
+mlflow.db-*
+mlartifacts/
+mlruns/

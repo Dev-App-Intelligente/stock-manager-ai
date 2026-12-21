@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -69,6 +71,8 @@ class TrainConfig:
     mlflow_register_models: bool = True
     mlflow_model_prefix: str = mlflow_tracking.DEFAULT_MODEL_PREFIX
     mlflow_run_name: str | None = None
+    # Parallélisme par produit pour ``train_all`` (1 = séquentiel).
+    n_jobs: int = 1
     # Empreinte du dataset d'entraînement (renseignée par la CLI ou l'appelant).
     dataset_source: str = ""
     dataset_sha256: str = ""
@@ -101,6 +105,8 @@ class TrainingResult:
             "n_train": self.n_train,
             "n_test": self.n_test,
             **{f"test_{key}": value for key, value in self.test.items()},
+            "zero_ratio": (self.metadata or {}).get("zero_ratio"),
+            "primary_metric_used": (self.metadata or {}).get("primary_metric_used"),
             "mlflow_run_id": self.mlflow_run_id,
             "mlflow_model_version": self.mlflow_model_version,
         }
@@ -208,10 +214,12 @@ def _walk_forward_score(
         except Exception:
             return None
 
-    return {
-        key: float(np.nanmean([score[key] for score in scores]))
-        for key in evaluation.METRIC_KEYS
-    }
+    averaged: dict[str, float] = {}
+    for key in evaluation.METRIC_KEYS:
+        values = np.asarray([score[key] for score in scores], dtype=float)
+        finite = values[np.isfinite(values)]
+        averaged[key] = float(finite.mean()) if finite.size else float("nan")
+    return averaged
 
 
 def _holdout_score(
@@ -242,8 +250,14 @@ def train_product(
     series: pd.Series,
     exog: pd.DataFrame | None = None,
     config: TrainConfig | None = None,
+    *,
+    log_mlflow: bool = True,
 ) -> TrainingResult:
-    """Entraîne, compare et sélectionne le meilleur modèle pour un produit."""
+    """Entraîne, compare et sélectionne le meilleur modèle pour un produit.
+
+    ``log_mlflow=False`` prépare le modèle local pour le worker parallèle ;
+    le processus principal journalise ensuite le run MLflow.
+    """
     config = config or TrainConfig()
     y = series.astype(float)
     clean = y.dropna()
@@ -253,23 +267,28 @@ def train_product(
             f"Historique insuffisant ({len(clean)}) pour test_size={config.test_size}"
         )
 
-    # Sur une demande très intermittente, les erreurs relatives (MAPE/WAPE)
-    # explosent : on sélectionne alors sur la MAE, plus stable.
-    zero_ratio = float((clean == 0).mean()) if len(clean) else 0.0
-    primary_metric = "mae" if zero_ratio > 0.5 else config.primary_metric
-
     # 1) Le test final est la partie la plus récente de l'historique.
     history = y.iloc[: -config.test_size]
     test = y.iloc[-config.test_size :]
     exog_history = _exog_slice(exog, history.index)
     exog_test = _exog_slice(exog, test.index)
 
+    # Le taux de zéros est mesuré sur le passé uniquement (pas sur le test)
+    # pour éviter toute fuite dans le choix de la métrique de sélection.
+    # Sur une demande très intermittente, les erreurs relatives (MAPE/WAPE)
+    # explosent : on sélectionne alors sur la MAE, plus stable.
+    history_clean = history.dropna()
+    zero_ratio = (
+        float((history_clean == 0).mean()) if len(history_clean) else 0.0
+    )
+    primary_metric = "mae" if zero_ratio > 0.5 else config.primary_metric
+
     # 2) Comparaison des candidats (walk-forward prioritaire, holdout sinon).
     rows: list[dict[str, Any]] = []
     fitted: dict[str, ForecastModel] = {}
     strategy = "walk_forward" if config.walk_forward_folds >= 2 else "holdout"
 
-    for name, model in build_candidates(clean, config).items():
+    for name, model in build_candidates(history, config).items():
         scores = _walk_forward_score(model, history, exog_history, config)
         if scores is None:
             strategy_for_model = "holdout"
@@ -360,7 +379,7 @@ def train_product(
 
     mlflow_run_id: str | None = None
     mlflow_model_version: str | None = None
-    if config.mlflow_enabled:
+    if config.mlflow_enabled and log_mlflow:
         tracking = mlflow_tracking.log_training_run(
             product_id=product_id,
             metadata=metadata,
@@ -389,11 +408,54 @@ def train_product(
 def save_model(model: ForecastModel, metadata: dict[str, Any], out_dir: Path) -> None:
     """Sauvegarde le modèle et ses métadonnées dans ``out_dir``."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"model": model, "metadata": metadata}, out_dir / "model.joblib")
+    # Compression : un Random Forest complet peut peser ~30 Mo ; compressé
+    # il reste petit, tout comme la copie journalisée dans MLflow.
+    joblib.dump(
+        {"model": model, "metadata": metadata},
+        out_dir / "model.joblib",
+        compress=3,
+    )
     (out_dir / "metadata.json").write_text(
         json.dumps(metadata, indent=2, ensure_ascii=False, default=str),
         encoding="utf-8",
     )
+
+
+def _train_one_product(
+    product_id: str,
+    product_df: pd.DataFrame,
+    config: TrainConfig,
+) -> TrainingResult:
+    """Prépare et entraîne un produit (fonction exécutable en worker)."""
+    series = prepare_series(
+        product_df,
+        product_id=product_id,
+        freq=config.freq,
+        drop_stockouts=config.drop_stockouts,
+    )
+    series.name = product_id
+    exog = prepare_exog(
+        product_df,
+        product_id=product_id,
+        index=series.index,
+        columns=config.exog_columns,
+    )
+    return train_product(series, exog=exog, config=config, log_mlflow=False)
+
+
+def _log_result(result: TrainingResult, config: TrainConfig) -> None:
+    """Journalise dans MLflow un résultat entraîné dans le processus courant."""
+    if not config.mlflow_enabled or result.mlflow_run_id is not None:
+        return
+    tracking = mlflow_tracking.log_training_run(
+        product_id=result.product_id,
+        metadata=result.metadata,
+        comparison=result.comparison,
+        model_dir=config.artifacts_dir / result.product_id,
+        config=config,
+    )
+    result.mlflow_run_id = tracking["run_id"]
+    result.mlflow_model_version = tracking["model_version"]
 
 
 def train_all(
@@ -402,49 +464,100 @@ def train_all(
     """Entraîne tous les produits et persiste les résultats comparatifs.
 
     Un produit en échec est marqué ``status="error"`` dans la synthèse sans
-    interrompre le traitement des autres (traitement par lots).
+    interrompre le traitement des autres (traitement par lots). Avec
+    ``n_jobs > 1``, les produits sont entraînés dans des processus parallèles
+    et journalisés dans MLflow par le processus principal (run parent actif).
     """
     config = config or TrainConfig()
-    summaries: list[dict[str, Any]] = []
-    comparisons: list[pd.DataFrame] = []
-    product_ids = sorted(demand_df["product_id"].dropna().astype(str).unique())
+    work = demand_df.loc[demand_df["product_id"].notna()].copy()
+    work["product_id"] = work["product_id"].astype(str)
+    product_ids = sorted(work["product_id"].unique())
+    groups = {
+        product_id: group for product_id, group in work.groupby("product_id")
+    }
+
+    summary_by_product: dict[str, dict[str, Any]] = {}
+    comparison_by_product: dict[str, pd.DataFrame] = {}
+    done = 0
+    errors = 0
+    total = len(product_ids)
+
+    def record_error(product_id: str, exc: Exception) -> None:
+        nonlocal errors
+        errors += 1
+        summary_by_product[product_id] = {
+            "product_id": product_id,
+            "status": "error",
+            "error": str(exc),
+        }
+
+    def record_success(result: TrainingResult) -> None:
+        _log_result(result, config)
+        summary_by_product[result.product_id] = result.summary_row()
+        table = result.comparison.copy()
+        table.insert(0, "product_id", result.product_id)
+        table["selected"] = table["model"].eq(result.model)
+        comparison_by_product[result.product_id] = table
+
+    def progress() -> None:
+        nonlocal done
+        done += 1
+        if total >= 25 and (done % 25 == 0 or done == total):
+            print(
+                f"[train_all] {done}/{total} produits traités "
+                f"({done - errors} ok, {errors} erreurs)",
+                flush=True,
+            )
 
     with mlflow_tracking.batch_run(config) as batch_run_id:
-        for product_id in product_ids:
-            try:
-                series = prepare_series(
-                    demand_df,
-                    product_id=product_id,
-                    freq=config.freq,
-                    drop_stockouts=config.drop_stockouts,
-                )
-                series.name = product_id
-                exog = prepare_exog(
-                    demand_df,
-                    product_id=product_id,
-                    index=series.index,
-                    columns=config.exog_columns,
-                )
-                result = train_product(series, exog=exog, config=config)
+        workers = config.n_jobs if config.n_jobs > 1 else 1
+        if workers == 1 or total <= 1:
+            for product_id in product_ids:
+                try:
+                    result = _train_one_product(
+                        product_id, groups[product_id], config
+                    )
+                    record_success(result)
+                except Exception as exc:
+                    record_error(product_id, exc)
+                progress()
+        else:
+            # ``spawn`` : les workers neufs n'héritent pas de la connexion
+            # MLflow SQLite du processus principal.
+            mp_context = multiprocessing.get_context("spawn")
+            with ProcessPoolExecutor(
+                max_workers=min(workers, total), mp_context=mp_context
+            ) as executor:
+                futures = {
+                    executor.submit(
+                        _train_one_product, product_id, groups[product_id], config
+                    ): product_id
+                    for product_id in product_ids
+                }
+                for future in as_completed(futures):
+                    product_id = futures[future]
+                    try:
+                        result = future.result()
+                        record_success(result)
+                    except Exception as exc:
+                        record_error(product_id, exc)
+                    progress()
 
-                summaries.append(result.summary_row())
-                table = result.comparison.copy()
-                table.insert(0, "product_id", result.product_id)
-                table["selected"] = table["model"].eq(result.model)
-                comparisons.append(table)
-            except Exception as exc:
-                summaries.append(
-                    {
-                        "product_id": product_id,
-                        "status": "error",
-                        "error": str(exc),
-                    }
-                )
-
-        summary = pd.DataFrame(summaries)
+        summary = pd.DataFrame(
+            [
+                summary_by_product[product_id]
+                for product_id in product_ids
+                if product_id in summary_by_product
+            ]
+        )
+        comparison_tables = [
+            comparison_by_product[product_id]
+            for product_id in product_ids
+            if product_id in comparison_by_product
+        ]
         comparison = (
-            pd.concat(comparisons, ignore_index=True)
-            if comparisons
+            pd.concat(comparison_tables, ignore_index=True)
+            if comparison_tables
             else pd.DataFrame()
         )
         _save_results(summary, comparison, config.results_dir)
@@ -452,7 +565,6 @@ def train_all(
             mlflow_tracking.log_batch_results(summary, comparison, config)
 
     return TrainingReport(summary=summary, comparison=comparison)
-
 
 def _save_results(
     summary: pd.DataFrame, comparison: pd.DataFrame, results_dir: Path
@@ -511,6 +623,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=None,
         help="Nom du run parent (défaut : train_all-<horodatage>)",
     )
+    parser.add_argument(
+        "--n-jobs",
+        type=int,
+        default=1,
+        help="Nombre de produits traités en parallèle (1 = séquentiel)",
+    )
     args = parser.parse_args(argv)
 
     dataset_info = mlflow_tracking.dataset_fingerprint(args.input)
@@ -530,6 +648,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         mlflow_register_models=args.mlflow_register_models,
         mlflow_model_prefix=args.mlflow_model_prefix,
         mlflow_run_name=args.mlflow_run_name,
+        n_jobs=args.n_jobs,
         dataset_source=dataset_info["dataset_source"],
         dataset_sha256=dataset_info["dataset_sha256"],
         dataset_size_bytes=int(dataset_info["dataset_size_bytes"]),
