@@ -1,8 +1,7 @@
-"""Configuration commune des tests.
+"""Configuration pytest commune : chemins d'import et fixtures M1 PostgreSQL."""
 
-Les tests utilisent la vraie base PostgreSQL (DATABASE_URL du .env), mais chaque test
-tourne dans une transaction annulée à la fin : la base n'est jamais modifiée.
-"""
+from __future__ import annotations
+
 import sys
 from pathlib import Path
 
@@ -11,7 +10,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND_DIR = ROOT / "backend"
+TESTS_DIR = Path(__file__).resolve().parent
+
+for path in (str(ROOT), str(TESTS_DIR), str(BACKEND_DIR)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
 from app.database.session import engine, get_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -37,7 +42,11 @@ def empreinte_base():
 @pytest.fixture(scope="session", autouse=True)
 def base_reelle_inchangee():
     """Garde-fou : échoue si un test a laissé une trace dans la base réelle."""
-    avant = empreinte_base()
+    try:
+        avant = empreinte_base()
+    except Exception:  # base non démarrée : les tests unitaires restent exécutables
+        yield None
+        return
     yield avant
     apres = empreinte_base()
     assert apres == avant, f"La base réelle a été modifiée par les tests : {avant} -> {apres}"

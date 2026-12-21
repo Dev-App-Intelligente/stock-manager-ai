@@ -4,6 +4,7 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+env/
 
 # Configuration et secrets locaux
 .env
@@ -13,11 +14,13 @@ venv/
 # Outils / sorties locales
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 .ipynb_checkpoints/
 .coverage
 htmlcov/
 .streamlit/secrets.toml
 *.log
+.DS_Store
 
 # Données locales, mappings et artefacts
 data/raw/
