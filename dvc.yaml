@@ -26,3 +26,15 @@ stages:
     - scripts/prepare_training_data.py
     outs:
     - data/prepared/training_data.csv
+  entrainement_modeles:
+    cmd: python -m scripts.train_dvc
+    deps:
+    - data/prepared/training_data.csv
+    - forecasting
+    - requirements-forecasting.txt
+    - scripts/train_dvc.py
+    params:
+    - training
+    outs:
+    - artifacts/forecasting
+    - results/forecasting

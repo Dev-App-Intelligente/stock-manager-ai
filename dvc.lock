@@ -65,3 +65,43 @@ stages:
       hash: md5
       md5: 1654f042316fece4b3c02df8de3b1530
       size: 22966570
+  entrainement_modeles:
+    cmd: python -m scripts.train_dvc
+    deps:
+    - path: data/prepared/training_data.csv
+      hash: md5
+      md5: 1654f042316fece4b3c02df8de3b1530
+      size: 22966570
+    - path: forecasting
+      hash: md5
+      md5: 65a39de3cfe5d20b2d34cfec91187a8a.dir
+      size: 152887
+      nfiles: 22
+    - path: requirements-forecasting.txt
+      hash: md5
+      md5: d553a028dde12465895dc228d8f61903
+      size: 143
+    - path: scripts/train_dvc.py
+      hash: md5
+      md5: aff19c8cbf736c6a680fc00b74da931a
+      size: 1732
+    params:
+      params.yaml:
+        training:
+          max_products: 3
+          test_size: 30
+          validation_size: 30
+          folds: 3
+          fold_horizon: 30
+          random_state: 42
+    outs:
+    - path: artifacts/forecasting
+      hash: md5
+      md5: c2a8ee328745d895805859094a0bf703.dir
+      size: 107094
+      nfiles: 6
+    - path: results/forecasting
+      hash: md5
+      md5: ee50f00444557e277eb711d6996c6966.dir
+      size: 2965
+      nfiles: 2
