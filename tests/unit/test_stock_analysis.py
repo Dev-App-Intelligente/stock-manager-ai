@@ -182,6 +182,50 @@ def test_status_dormant_product_is_overstock() -> None:
     assert analysis.excess_quantity == 40
 
 
+def test_demand_stats_stale_history_is_not_shifted_to_old_sales() -> None:
+    movements = [
+        Movement(
+            product_id="P-001",
+            type="SORTIE",
+            quantity=500,
+            date=AS_OF - timedelta(days=200),
+        )
+    ]
+    stats = compute_demand_stats("P-001", movements, [], CFG, AS_OF)
+    assert stats.source == "HISTORY"
+    assert stats.window_end == AS_OF
+    assert stats.mean_daily == 0.0
+    assert stats.observed_days == 0
+
+    product = make_product(current_stock=40)
+    analysis = analyze_product(product, movements, [], CFG, AS_OF)
+    assert analysis.status is StockStatus.SURSTOCK
+
+
+def test_short_existence_single_big_sale_is_not_extrapolated() -> None:
+    # Cas reel M2 (produit 23843) : reception + sortie + retour le meme jour.
+    product = make_product(current_stock=80995, lead_time_days=5, unit_price=2.08)
+    movements = [
+        Movement(product_id="P-001", type="ENTREE", quantity=80992, date=AS_OF),
+        Movement(product_id="P-001", type="SORTIE", quantity=80995, date=AS_OF),
+        Movement(product_id="P-001", type="RETOUR", quantity=80995, date=AS_OF),
+    ]
+    analysis = analyze_product(product, movements, [], CFG, AS_OF)
+    assert analysis.demand.total_quantity == pytest.approx(80995)
+    assert analysis.demand.mean_daily == pytest.approx(80995 / 90, abs=0.01)
+    assert analysis.status is StockStatus.SURSTOCK
+    assert analysis.coverage_days == pytest.approx(90.0, abs=0.1)
+    assert any("peu de jours" in note for note in analysis.notes)
+
+
+def test_zero_stock_without_demand_signal_is_not_a_rupture() -> None:
+    product = make_product(current_stock=0)
+    analysis = analyze_product(product, [], [], CFG, AS_OF)
+    assert analysis.demand.source == "NONE"
+    assert analysis.status is StockStatus.OK
+    assert analysis.priority_score == 0.0
+
+
 # ---------------------------------------------------------------------------
 # Projection et priorisation
 # ---------------------------------------------------------------------------
@@ -208,6 +252,25 @@ def test_priority_rupture_above_overstock() -> None:
     overstock = _analysis(900, 2)
     assert overstock.status is StockStatus.SURSTOCK
     assert rupture.priority_score > overstock.priority_score
+
+
+def test_priority_bands_respect_status_order() -> None:
+    rupture = _analysis(0, 10)
+    risk = _analysis(30, 10)
+    under_threshold = _analysis(60, 10, lead_time=5)
+    overstock = _analysis(900, 2)
+    assert rupture.status is StockStatus.RUPTURE
+    assert risk.status is StockStatus.RISQUE_RUPTURE
+    assert under_threshold.status is StockStatus.SOUS_SEUIL
+    assert overstock.status is StockStatus.SURSTOCK
+    assert (
+        rupture.priority_score
+        > risk.priority_score
+        > under_threshold.priority_score
+        > overstock.priority_score
+    )
+    assert overstock.priority_score <= 50.0
+    assert rupture.priority_score <= 100.0
 
 
 def test_lead_time_and_safety_stock_are_configurable_per_product() -> None:

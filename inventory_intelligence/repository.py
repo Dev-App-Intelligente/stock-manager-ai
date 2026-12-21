@@ -2,10 +2,10 @@
 
 Le moteur ne connait que le protocole ``DataRepository``. En developpement, on
 utilise ``InMemoryRepository`` alimente par des CSV (jeu de demonstration ou
-export de M1/M3). En production, M1 branchera une implementation SQLAlchemy
-sur PostgreSQL sans modifier le moteur.
+adaptateur du dataset M2, voir ``dataset_loader.py``). En production, M1
+branchera une implementation SQLAlchemy sur PostgreSQL sans modifier le moteur.
 
-Contrats attendus (colonnes des CSV) :
+Contrats attendus (colonnes des CSV de demonstration) :
 
 ``products.csv``
     id, reference, designation, category, supplier_id, supplier_name,
@@ -24,10 +24,11 @@ Contrats attendus (colonnes des CSV) :
 from __future__ import annotations
 
 import csv
+from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
-from typing import Protocol
+from typing import Iterator, Protocol
 
 from inventory_intelligence.schemas import ForecastPoint, Movement, Product
 
@@ -46,42 +47,74 @@ class DataRepository(Protocol):
 
 @dataclass
 class InMemoryRepository:
-    """Implementation en memoire (demo, tests, notebooks)."""
+    """Implementation en memoire indexee par produit.
+
+    Les index (produit -> mouvements / previsions) rendent l'acces O(1) par
+    produit : indispensable sur le dataset reel (1,1 M de mouvements pour
+    ~4 900 produits) ou un filtrage lineaire a chaque produit serait O(N x M).
+    """
 
     _products: list[Product] = field(default_factory=list)
     _movements: list[Movement] = field(default_factory=list)
     _forecasts: list[ForecastPoint] = field(default_factory=list)
+    _products_by_id: dict[str, Product] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    _movements_by_product: dict[str, list[Movement]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    _forecasts_by_product: dict[str, list[ForecastPoint]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        self._products_by_id = {product.id: product for product in self._products}
+        movements_index: dict[str, list[Movement]] = defaultdict(list)
+        for movement in self._movements:
+            movements_index[movement.product_id].append(movement)
+        self._movements_by_product = dict(movements_index)
+        forecasts_index: dict[str, list[ForecastPoint]] = defaultdict(list)
+        for forecast in self._forecasts:
+            forecasts_index[forecast.product_id].append(forecast)
+        self._forecasts_by_product = dict(forecasts_index)
 
     # -- lecture ---------------------------------------------------------
     def products(self) -> list[Product]:
         return list(self._products)
 
     def product(self, product_id: str) -> Product | None:
-        return next((p for p in self._products if p.id == product_id), None)
+        return self._products_by_id.get(product_id)
 
     def products_by_id(self) -> dict[str, Product]:
-        return {p.id: p for p in self._products}
+        return dict(self._products_by_id)
 
     def movements(self, product_id: str | None = None) -> list[Movement]:
         if product_id is None:
             return list(self._movements)
-        return [m for m in self._movements if m.product_id == product_id]
+        return list(self._movements_by_product.get(product_id, ()))
 
     def forecasts(self, product_id: str | None = None) -> list[ForecastPoint]:
         if product_id is None:
             return list(self._forecasts)
-        return [f for f in self._forecasts if f.product_id == product_id]
+        return list(self._forecasts_by_product.get(product_id, ()))
 
-    # -- ecriture (utilise par les tests et le generateur) ---------------
+    # -- ecriture (utilise par les tests, le generateur et l'adaptateur) --
     def add_product(self, product: Product) -> None:
         """Ajoute ou remplace un produit (upsert par identifiant)."""
-        self._products = [p for p in self._products if p.id != product.id] + [product]
+        existing = self._products_by_id.get(product.id)
+        if existing is not None:
+            self._products[self._products.index(existing)] = product
+        else:
+            self._products.append(product)
+        self._products_by_id[product.id] = product
 
     def add_movement(self, movement: Movement) -> None:
         self._movements.append(movement)
+        self._movements_by_product.setdefault(movement.product_id, []).append(movement)
 
     def add_forecast(self, forecast: ForecastPoint) -> None:
         self._forecasts.append(forecast)
+        self._forecasts_by_product.setdefault(forecast.product_id, []).append(forecast)
 
     # -- chargement CSV ---------------------------------------------------
     @classmethod
@@ -89,15 +122,15 @@ class InMemoryRepository:
         path = Path(directory)
         products = [
             Product.model_validate(_coerce_product(row))
-            for row in _read_rows(path / "products.csv")
+            for row in iter_csv_rows(path / "products.csv")
         ]
         movements = [
             Movement.model_validate(_coerce_movement(row))
-            for row in _read_rows(path / "movements.csv")
+            for row in iter_csv_rows(path / "movements.csv")
         ]
         forecasts = [
             ForecastPoint.model_validate(_coerce_forecast(row))
-            for row in _read_rows(path / "forecasts.csv")
+            for row in iter_csv_rows(path / "forecasts.csv")
         ]
         return cls(_products=products, _movements=movements, _forecasts=forecasts)
 
@@ -116,17 +149,27 @@ class InMemoryRepository:
 
 
 # ---------------------------------------------------------------------------
-# Helpers CSV
+# Helpers CSV / dates
 # ---------------------------------------------------------------------------
-def _read_rows(path: Path) -> list[dict[str, str]]:
+def parse_date_value(value: str) -> date:
+    """Accepte ``AAAA-MM-JJ`` et ``AAAA-MM-JJ HH:MM:SS`` (format M2)."""
+    text = value.strip()
+    if "T" in text or " " in text:
+        return datetime.fromisoformat(text).date()
+    return date.fromisoformat(text)
+
+
+def iter_csv_rows(path: Path) -> Iterator[dict[str, str]]:
+    """Lit un CSV ligne par ligne (memoire constante sur les gros fichiers)."""
     if not path.exists():
         raise FileNotFoundError(f"Fichier de donnees introuvable : {path}")
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        return [
-            {key: (value or "").strip() for key, value in row.items() if key is not None}
-            for row in csv.DictReader(handle)
-            if any((value or "").strip() for value in row.values())
-        ]
+        for row in csv.DictReader(handle):
+            cleaned = {
+                key: (value or "").strip() for key, value in row.items() if key is not None
+            }
+            if any(cleaned.values()):
+                yield cleaned
 
 
 def _optional(value: str | None) -> str | None:
@@ -169,7 +212,7 @@ def _coerce_movement(row: dict[str, str]) -> dict:
     return {
         **row,
         "quantity": _number(row.get("quantity")),
-        "date": date.fromisoformat(row["date"]),
+        "date": parse_date_value(row["date"]),
         "id": _optional(row.get("id")),
         "comment": _optional(row.get("comment")),
     }
@@ -178,7 +221,7 @@ def _coerce_movement(row: dict[str, str]) -> dict:
 def _coerce_forecast(row: dict[str, str]) -> dict:
     return {
         **row,
-        "date": date.fromisoformat(row["date"]),
+        "date": parse_date_value(row["date"]),
         "quantity": _number(row.get("quantity")),
         "lower": float(row["lower"]) if row.get("lower") else None,
         "upper": float(row["upper"]) if row.get("upper") else None,

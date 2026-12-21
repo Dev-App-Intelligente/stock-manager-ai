@@ -79,16 +79,6 @@ def build_daily_demand(
     return series
 
 
-def _demand_dates(movements: list[Movement], product_id: str, as_of: date) -> list[date]:
-    return sorted(
-        m.date
-        for m in movements
-        if m.product_id == product_id
-        and m.type in DEMAND_MOVEMENT_TYPES
-        and m.date <= as_of
-    )
-
-
 def compute_demand_stats(
     product_id: str,
     movements: list[Movement],
@@ -106,27 +96,27 @@ def compute_demand_stats(
        -> ``FORECAST`` ;
     4. sinon -> ``NONE`` (moyenne nulle).
     """
-    demand_dates = _demand_dates(movements, product_id, as_of)
+    # La fenetre d'analyse est toujours celle des ``history_window_days``
+    # derniers jours jusqu'a ``as_of`` : un produit dont les dernieres ventes
+    # sont anciennes est bien detecte comme dormant (pas de demande recente).
     known_dates = sorted(
         m.date for m in movements if m.product_id == product_id and m.date <= as_of
     )
     window_end = as_of
-
-    # Si les dernieres sorties sont plus anciennes que la fenetre, on decale la
-    # fenetre sur la derniere date connue plutot que de perdre l'historique.
-    if demand_dates and demand_dates[-1] < as_of - timedelta(
-        days=thresholds.history_window_days - 1
-    ):
-        window_end = demand_dates[-1]
-
     window_start = window_end - timedelta(days=thresholds.history_window_days - 1)
 
     # Un produit ne peut pas avoir de la demande avant sa premiere trace : on
     # tronque la fenetre a la premiere date connue pour ne pas diluer la moyenne
     # avec des zeros qui ne correspondent a aucune existence du produit.
+    # Exception : si l'existence observee est plus courte que ``min_history_days``
+    # (ex. un seul jour de vente a 80 995 unites), on conserve la fenetre
+    # standard pour ne pas extrapoler un pic journalier isole sur quelques jours.
     effective_start = window_start
     if known_dates and known_dates[0] > window_start:
-        effective_start = known_dates[0]
+        first_known = known_dates[0]
+        existence_days = (window_end - first_known).days + 1
+        if existence_days >= thresholds.min_history_days:
+            effective_start = first_known
     effective_days = (window_end - effective_start).days + 1
     series = build_daily_demand(movements, product_id, window_end, effective_days)
 
@@ -276,10 +266,10 @@ def analyze_product(
     notes: list[str] = []
 
     demand = compute_demand_stats(product.id, movements, forecasts, cfg, as_of)
-    if demand.source == "HISTORY" and demand.observed_days < cfg.min_history_days:
+    if demand.source == "HISTORY" and 0 < demand.observed_days < cfg.min_history_days:
         notes.append(
-            f"Historique court ({demand.observed_days} jours avec des sorties) : "
-            "les estimations sont a consolider."
+            f"Demande observee sur peu de jours ({demand.observed_days} jour(s) avec des "
+            "sorties) : estimations a consolider."
         )
     elif demand.source == "FORECAST":
         notes.append("Aucun historique exploitable : demande estimee a partir des previsions.")
@@ -353,8 +343,11 @@ def analyze_product(
     coverage_below_lead_time = coverage_days is not None and coverage_days <= lead_time
     projected_negative_at_lt = projected_at_lt is not None and projected_at_lt < 0
 
+    has_demand_signal = demand.mean_daily > _EPS
     if product.current_stock <= 0:
-        status = StockStatus.RUPTURE
+        # Sans aucun signe de demande (ni historique ni prevision), un stock nul
+        # est un produit dormant / sorti du catalogue, pas une rupture averee.
+        status = StockStatus.RUPTURE if has_demand_signal else StockStatus.OK
     elif stockout_in_lead_time or coverage_below_lead_time or projected_negative_at_lt:
         # Rupture avant que le fournisseur puisse livrer -> criticite maximale.
         status = StockStatus.RISQUE_RUPTURE
@@ -499,19 +492,29 @@ def _priority_score(
     near_reorder: bool,
     thresholds: Thresholds,
 ) -> float:
-    """Score de priorite 0-100 (M4.8), formule documentee.
+    """Score de priorite 0-100 (M4.8), par bandes de statut disjointes.
 
-    Rupture / risque (60 % urgence, 25 % impact financier, 15 % delai) :
-        urgence = 1 pour une rupture averee, sinon
-        0.5 * (1 - jours_avant_rupture / max(LT, 1))
-      + 0.5 * (1 - jours_avant_rupture / horizon)
+    L'ordre metier est garanti : rupture > risque de rupture > sous seuil >
+    surstock. A l'interieur de chaque bande, le score agrege l'urgence, la
+    valeur financiere en jeu et le delai fournisseur :
 
-    Surstock (65 % capital immobilise, 35 % faible rotation) :
-        capital = min(1, valeur_excedentaire / echelle)
-        rotation = 1 - min(1, rotation / seuil)
+    * RUPTURE          : 86 + 14 * (0,65 x valeur + 0,35 x delai)
+    * RISQUE_RUPTURE   : 66 + 19 * (0,55 x urgence + 0,30 x valeur + 0,15 x delai)
+    * SOUS_SEUIL       : 51 + 14 * (0,50 x besoin immediat + 0,30 x valeur + 0,20 x delai)
+    * SURSTOCK         :  0 a 50 * (0,65 x capital immobilise + 0,35 x faible rotation)
+
+    avec ``valeur = min(1, log1p(deficit) / log1p(echelle))`` et
+    ``capital = min(1, excedent / echelle)``.
     """
     if status is StockStatus.OK:
         return 0.0
+
+    lead_ratio = min(1.0, lead_time_days / 30.0)
+    value_ratio = (
+        min(1.0, math.log1p(deficit_value) / math.log1p(thresholds.priority_value_scale))
+        if deficit_value > 0
+        else 0.0
+    )
 
     if status is StockStatus.SURSTOCK:
         capital = min(1.0, excess_value / thresholds.priority_value_scale)
@@ -521,26 +524,32 @@ def _priority_score(
             rotation_component = 1.0 - min(
                 1.0, rotation_rate / thresholds.low_rotation_threshold
             )
-        # Un surstock immobilise du capital mais ne perd pas de ventes : il ne
-        # doit jamais passer devant une rupture ou un risque de rupture.
-        score = min(75.0, 100.0 * (0.65 * capital + 0.35 * rotation_component))
+        # Le surstock immobilise du capital mais ne perd pas de ventes : il
+        # reste toujours sous les statuts necessitant une commande.
+        score = 50.0 * (0.65 * capital + 0.35 * rotation_component)
+        return round(score, 1)
+
+    if status is StockStatus.SOUS_SEUIL:
+        needs_order_now = 1.0 if near_reorder else 0.0
+        score = 51.0 + 14.0 * (
+            0.50 * needs_order_now + 0.30 * value_ratio + 0.20 * lead_ratio
+        )
         return round(score, 1)
 
     if status is StockStatus.RUPTURE:
-        urgency = 1.0
-    elif days_until_stockout is not None:
+        score = 86.0 + 14.0 * (0.65 * value_ratio + 0.35 * lead_ratio)
+        return round(min(score, 100.0), 1)
+
+    # RISQUE_RUPTURE
+    if days_until_stockout is not None:
         lead = max(lead_time_days, 1)
         urgency = 0.5 * max(0.0, 1.0 - days_until_stockout / lead) + 0.5 * max(
             0.0, 1.0 - days_until_stockout / max(horizon_days, 1)
         )
+        urgency = min(1.0, max(0.0, urgency))
     else:
-        urgency = 0.20 if near_reorder else 0.10
-
-    value_ratio = (
-        min(1.0, math.log1p(deficit_value) / math.log1p(thresholds.priority_value_scale))
-        if deficit_value > 0
-        else 0.0
-    )
-    lead_ratio = min(1.0, lead_time_days / 30.0)
-    score = 100.0 * (0.60 * urgency + 0.25 * value_ratio + 0.15 * lead_ratio)
-    return round(min(score, 100.0), 1)
+        # Pas de prevision disponible : le statut vient de la couverture
+        # (stock / demande <= delai), l'urgence est donc elevee par defaut.
+        urgency = 0.6
+    score = 66.0 + 19.0 * (0.55 * urgency + 0.30 * value_ratio + 0.15 * lead_ratio)
+    return round(min(score, 85.0), 1)

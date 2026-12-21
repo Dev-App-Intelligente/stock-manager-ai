@@ -16,5 +16,5 @@ htmlcov/
 # Environnement
 .env
 
-# Systeme
-.DS_Store
+# Donnees locales (volumineuses : ~230 Mo, dont un CSV > 100 Mo)
+dataset/

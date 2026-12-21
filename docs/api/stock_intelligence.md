@@ -296,3 +296,39 @@ st.dataframe(alerts)
 if st.button("Valider la commande"):
     requests.post(f"{API}/recommendations/{recs[0]['id']}/validate", json={})
 ```
+
+---
+
+## 6. Dataset reel M2 (`dataset/`)
+
+Le module se branche sur le dataset fourni par M2 sans modifier l'API ni le
+moteur : `inventory_intelligence.dataset_loader.load_m2_dataset(dataset_dir, ...)`
+convertit `produits.csv`, `mouvements.csv`, `fournisseurs.csv` et
+`training_data.csv` vers les contrats M4 (`Product`, `Movement`, `ForecastPoint`).
+Le dossier `dataset/` n'est pas versionne (volumineux).
+
+| Source M2 | Regle de chargement |
+|---|---|
+| `M2_donnees_stock/produits.csv` | `reference` -> `id`/`reference`, `designation`, `categorie`, `prix_unitaire`, `delai_livraison`, `stock_actuel`, `id_fournisseur` |
+| `M2_donnees_stock/fournisseurs.csv` | `nom` -> `supplier_name` |
+| `M2_donnees_stock/mouvements.csv` | `entree/sortie/retour` -> `ENTREE/SORTIE/RETOUR`, date `AAAA-MM-JJ HH:MM:SS` -> jour |
+| `M2_donnees_entrainement/training_data.csv` | demande journaliere nettoyee -> `SORTIE` (lignes > 0, zero-fill moteur) |
+| CSV previsions M3 (optionnel) | `product_id,date,quantity,lower,upper,model` |
+
+Modes de demande : `auto` (defaut, hybride : nettoyee M2 prioritaire, repli
+sorties brutes pour les produits hors training), `training` (nettoyee seule),
+`raw` (sorties brutes seules). Les statistiques de demande utilisent une
+fenetre glissante de 90 jours se terminant a `as_of` ; un stock nul sans aucun
+signe de demande est classe `OK` (dormant) et non `RUPTURE`.
+
+```bash
+python -m inventory_intelligence.cli --dataset-m2 dataset --limit 20
+python -m inventory_intelligence.cli --dataset-m2 dataset \
+    --demand-source training --only-with-history
+python -m inventory_intelligence.cli --dataset-m2 dataset --forecasts previsions_m3.csv
+```
+
+Sur le dataset M2 au 09/12/2011 (sans previsions M3, mode hybride) :
+4 877 produits analyses, 4 207 alertes (478 critiques, 464 avertissements,
+3 265 informations), 1 271 recommandations (2,18 M MAD), valeur du stock
+2,01 M MAD.

@@ -6,6 +6,7 @@ que de ``pydantic`` ; l'API FastAPI est dans ``inventory_intelligence.api``.
 
 from inventory_intelligence.alert_engine import build_alert, sort_alerts
 from inventory_intelligence.config import Thresholds, z_score
+from inventory_intelligence.dataset_loader import DatasetInfo, load_m2_dataset
 from inventory_intelligence.engine import StockIntelligenceEngine
 from inventory_intelligence.errors import (
     InvalidTransitionError,
@@ -44,6 +45,7 @@ __all__ = [
     "AlertStatus",
     "AlertType",
     "DataRepository",
+    "DatasetInfo",
     "ForecastPoint",
     "InMemoryRepository",
     "InvalidTransitionError",
@@ -68,6 +70,7 @@ __all__ = [
     "compute_reorder_point",
     "compute_safety_stock",
     "group_by_supplier",
+    "load_m2_dataset",
     "sort_alerts",
     "z_score",
 ]
