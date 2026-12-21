@@ -32,3 +32,6 @@ data/processed/
 .vscode/
 .idea/
 data/dataset/
+
+#other
+explain.md

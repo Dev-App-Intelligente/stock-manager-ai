@@ -161,20 +161,27 @@ class RandomForestModel(_RecursiveSklearnModel):
 
     def __init__(
         self,
-        n_estimators: int = 300,
+        n_estimators: int = 200,
         max_depth: int | None = None,
+        min_samples_leaf: int = 3,
         random_state: int = 42,
     ) -> None:
+        # Régularisation : feuilles d'au moins 3 observations et 200 arbres
+        # suffisent pour la demande journalière, limitent l'overfitting et
+        # gardent des modèles compacts. ``n_jobs=1`` évite la surcharge CPU
+        # lorsque plusieurs produits sont entraînés en parallèle.
         self.n_estimators = n_estimators
         self.max_depth = max_depth
+        self.min_samples_leaf = min_samples_leaf
         self.random_state = random_state
 
     def _build_estimator(self):
         return RandomForestRegressor(
             n_estimators=self.n_estimators,
             max_depth=self.max_depth,
+            min_samples_leaf=self.min_samples_leaf,
             random_state=self.random_state,
-            n_jobs=-1,
+            n_jobs=1,
         )
 
 

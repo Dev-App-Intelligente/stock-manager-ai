@@ -143,7 +143,7 @@ générées par lots pour le catalogue.
 | Lissage | Holt-Winters (tendance + saisonnalité) | séries régulières |
 | Statistique | SARIMA (auto-ARIMA optionnel) | autocorrélation, saisonnalité |
 | Intermittent | Croston | demandes sporadiques |
-| ML | Random Forest, Gradient Boosting | non-linéarité, variables externes |
+| ML | Random Forest (200 arbres, `min_samples_leaf=3`), Gradient Boosting | non-linéarité, variables externes ; régularisation contre le surapprentissage |
 
 Chaque modèle implémente l'interface `ForecastModel` :
 
@@ -176,14 +176,19 @@ Pour chaque produit :
    un unique découpage train/validation est utilisé.
 5. **Sélection** : plus petit WAPE (puis MAE en cas d'égalité). Si la série
    est très intermittente (`zero_ratio > 0.5`), la sélection utilise la MAE,
-   car MAPE/WAPE y sont instables.
-6. **Test final** : le modèle retenu est évalué sur le test mis de côté.
+   car MAPE/WAPE y sont instables. Le `zero_ratio` et l'éligibilité des
+   modèles sont calculés uniquement sur l'historique hors test (aucune fuite).
+6. **Test final** : le modèle retenu est évalué sur le test mis de côté ;
+   `validation_*` et `test_*` sont journalisés pour contrôler le
+   surapprentissage/sous-apprentissage.
 7. **Réentraînement** : le modèle est réentraîné sur tout l'historique.
-8. **Persistance** : `model.joblib` + `metadata.json` dans
+8. **Persistance** : `model.joblib` compressé + `metadata.json` dans
    `artifacts/forecasting/<product_id>/`, métriques dans `results/`.
 
 Aucun découpage aléatoire n'est utilisé : l'ordre du temps est toujours
-respecté.
+respecté. Les features ML (lags, moyennes/écarts glissants) sont décalées
+d'au moins un jour pour que la cible ne soit jamais dans les variables
+explicatives.
 
 ### Intervalles de confiance
 
@@ -259,6 +264,7 @@ Options principales :
 | `--mlflow-register-models` / `--no-mlflow-register-models` | activé | enregistre le modèle dans le Model Registry |
 | `--mlflow-model-prefix` | `m3_forecast` | préfixe des modèles enregistrés |
 | `--mlflow-run-name` | `train_all-<horodatage>` | nom du run parent |
+| `--n-jobs` | `1` | produits entraînés en parallèle (`8` conseillé sur 8 cœurs) |
 
 ### 7.5 Suivi et versionnage MLflow
 
@@ -275,11 +281,14 @@ Le backend local par défaut utilise SQLite et le dossier `mlartifacts/` (ignor�
 python -m forecasting.train \
   --input data/dataset/M2_donnees_entrainement/training_data.csv \
   --folds 3 \
+  --n-jobs 8 \
   --mlflow-experiment m3-demand-forecasting
 ```
 
 > Le catalogue complet contient 1 855 produits : l'entraînement complet est long.
 > Pour valider la chaîne MLflow, filtrer d'abord un ou quelques produits.
+> `--n-jobs` parallélise l'entraînement par produit dans des processus séparés ;
+> les runs MLflow sont journalisés par le processus principal dans le run parent.
 
 Consulter l'interface MLflow :
 

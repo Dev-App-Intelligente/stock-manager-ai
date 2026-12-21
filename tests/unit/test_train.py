@@ -88,7 +88,7 @@ def test_train_all_merges_mixed_product_id_types(tmp_path, monkeypatch):
     )
     calls: list[tuple[str, int, float]] = []
 
-    def fake_train_product(series, exog=None, config=None):
+    def fake_train_product(series, exog=None, config=None, **kwargs):
         calls.append((series.name, len(series), float(series.sum())))
         return TrainingResult(
             product_id=series.name,

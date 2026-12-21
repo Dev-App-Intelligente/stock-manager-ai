@@ -1,3 +1,5 @@
+import json
+
 import pandas as pd
 
 from forecasting.baseline import NaiveModel
@@ -102,7 +104,13 @@ def test_train_all_creates_mlflow_batch_run(tmp_path, monkeypatch):
         {"product_id": ["P1"], "date": ["2024-01-01"], "demand": [1.0]}
     )
 
-    def fake_train_product(series, exog=None, config=None):
+    def fake_train_product(series, exog=None, config=None, **kwargs):
+        model_dir = config.artifacts_dir / series.name
+        model_dir.mkdir(parents=True, exist_ok=True)
+        (model_dir / "metadata.json").write_text(
+            json.dumps({"product_id": series.name, "model": "naive"})
+        )
+        (model_dir / "model.joblib").write_bytes(b"stub")
         return TrainingResult(
             product_id=series.name,
             model="naive",
@@ -141,12 +149,13 @@ def test_train_all_creates_mlflow_batch_run(tmp_path, monkeypatch):
     client = mlflow.MlflowClient()
     experiment = client.get_experiment_by_name("test-batch")
     runs = client.search_runs([experiment.experiment_id])
-    assert len(runs) == 1
-    run = runs[0]
-    assert run.data.tags["run_type"] == "batch"
-    assert run.data.tags["mlflow.runName"] == "batch-test"
-    assert run.data.metrics["n_products"] == 1.0
-    artifacts = client.list_artifacts(run.info.run_id, "results")
+    assert len(runs) == 2
+    batch = next(run for run in runs if run.data.tags["run_type"] == "batch")
+    product = next(run for run in runs if run.data.tags["run_type"] == "product")
+    assert product.data.tags["mlflow.parentRunId"] == batch.info.run_id
+    assert batch.data.tags["mlflow.runName"] == "batch-test"
+    assert batch.data.metrics["n_products"] == 1.0
+    artifacts = client.list_artifacts(batch.info.run_id, "results")
     assert {artifact.path.split("/")[-1] for artifact in artifacts} == {
         "metrics.csv",
         "model_comparison.csv",
