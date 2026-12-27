@@ -2,7 +2,9 @@
 
 Produit :
   - fournisseurs.csv : 12 fournisseurs fictifs
-  - produits.csv     : référence, désignation, catégorie, fournisseur, prix, délai, stock
+  - categories.csv   : identifiants et noms des catégories (contrat d'import M1)
+  - produits.csv     : référence, désignation, catégorie, id_categorie,
+                       fournisseur, prix, délai, stock
   - mouvements.csv   : sorties et retours RÉELS + entrées (réceptions) SIMULÉES
 
 Simulation du stock (par produit, jour par jour) :
@@ -53,6 +55,18 @@ def make_suppliers() -> pd.DataFrame:
     })
 
 
+def category_names() -> list[str]:
+    """Noms des catégories dans l'ordre d'identification (contrat d'import)."""
+    return [nom for nom, _ in CATEGORIES] + ["Divers"]
+
+
+def make_categories() -> pd.DataFrame:
+    """Fichier ``categories.csv`` du contrat d'import (id_categorie, categorie)."""
+    return pd.DataFrame(
+        {"id_categorie": range(1, len(category_names()) + 1), "categorie": category_names()}
+    )
+
+
 def _stable_int(text: str) -> int:
     return int(hashlib.md5(text.encode()).hexdigest(), 16)
 
@@ -62,7 +76,9 @@ def make_products(clean_df: pd.DataFrame, suppliers: pd.DataFrame) -> pd.DataFra
         designation=("designation", "first"), prix_unitaire=("prix_unitaire", "median")
     ).reset_index()
     p["categorie"] = p["designation"].map(categorize)
-    cats = [c for c, _ in CATEGORIES] + ["Divers"]
+    cats = category_names()
+    # identifiant de catégorie stable, aligné sur categories.csv émis par make_categories()
+    p["id_categorie"] = p["categorie"].map({name: index + 1 for index, name in enumerate(cats)})
     # chaque catégorie travaille avec 2 fournisseurs
     sup_ids = suppliers["id"].tolist()
     cat_sup = {c: [sup_ids[(2 * i) % N_SUPPLIERS], sup_ids[(2 * i + 1) % N_SUPPLIERS]] for i, c in enumerate(cats)}
@@ -128,11 +144,12 @@ def make_movements(clean_df: pd.DataFrame, entrees: pd.DataFrame) -> pd.DataFram
 
 def run(clean_df: pd.DataFrame, daily: pd.DataFrame):
     suppliers = make_suppliers()
+    categories = make_categories()
     products = make_products(clean_df, suppliers)
     products = products[products["reference"].isin(daily["reference_produit"].unique())].reset_index(drop=True)
     entrees, finals = simulate_stock(daily, products)
     products["stock_actuel"] = products["reference"].map(finals).astype(int)
     movements = make_movements(clean_df[clean_df["reference"].isin(products["reference"])], entrees)
-    products = products[["reference", "designation", "categorie", "id_fournisseur", "prix_unitaire",
-                         "unite", "delai_livraison", "stock_actuel"]]
-    return suppliers, products, movements
+    products = products[["reference", "designation", "categorie", "id_categorie", "id_fournisseur",
+                         "prix_unitaire", "unite", "delai_livraison", "stock_actuel"]]
+    return suppliers, categories, products, movements

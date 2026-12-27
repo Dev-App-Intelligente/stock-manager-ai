@@ -8,6 +8,30 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      # PostgreSQL réel, initialisé avec le schéma du dépôt (database/init/01_schema.sql).
+      # Les tests d'intégration M1 s'exécutent donc réellement dans le CI au
+      # lieu d'être ignorés. Aucun dataset n'est requis : ils sont autonomes
+      # (transactions annulées, fixtures auto-suffisantes).
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: stock_db
+          POSTGRES_USER: stock_user
+          POSTGRES_PASSWORD: stock_password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U stock_user -d stock_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        volumes:
+          - ./database/init:/docker-entrypoint-initdb.d:ro
+    env:
+      DATABASE_URL: postgresql://stock_user:stock_password@localhost:5433/stock_db
+      STOCK_REQUIRE_AUTH: "false"
+      SECRET_KEY: secret-key-ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,9 +46,26 @@ jobs:
             -r backend/requirements.txt \
             -r inventory_intelligence/requirements.txt \
             -r requirements-dev.txt
+      - name: Attendre PostgreSQL (schéma appliqué)
+        run: |
+          python - <<'PY'
+          import os, time
+          import psycopg2
+          url = os.environ["DATABASE_URL"]
+          for attempt in range(30):
+              try:
+                  with psycopg2.connect(url, connect_timeout=2) as conn:
+                      with conn.cursor() as cur:
+                          cur.execute("SELECT COUNT(*) FROM produits")
+                      conn.rollback()
+                  print("PostgreSQL prêt.")
+                  break
+              except Exception as exc:  # noqa: BLE001
+                  time.sleep(2)
+          else:
+              raise SystemExit("PostgreSQL indisponible après 60 s")
+          PY
       - name: Lint (ruff)
         run: ruff check .
-      # PostgreSQl n'est pas lancé dans le CI : les tests d'intégration M1
-      # dépendant `DATABASE_URL` sont ignorés automatiquement par conftest.py.
       - name: Tests (pytest)
         run: pytest

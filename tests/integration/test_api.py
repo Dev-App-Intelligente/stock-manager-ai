@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import pytest
@@ -14,6 +15,42 @@ from inventory_intelligence.engine import StockIntelligenceEngine
 from inventory_intelligence.repository import InMemoryRepository
 
 CLOCK = lambda: datetime(2026, 6, 1, 9, 30, tzinfo=UTC)  # noqa: E731
+
+
+@pytest.fixture()
+def seed_m4_users() -> Iterator[None]:
+    """Crée dans ``utilisateurs`` (table partagée M1/M4) les comptes utilisés
+    par les jetons du test RBAC M4 : le module M4 vérifie désormais en base
+    que l'utilisateur du jeton existe et est actif."""
+    import bcrypt
+    import psycopg2
+
+    from inventory_intelligence.storage import database_url_from_env
+
+    url = database_url_from_env()
+    comptes = [
+        (10, "direction-m4@test.local", "direction"),
+        (11, "gestion-m4@test.local", "gestionnaire_stock"),
+        (12, "achats-m4@test.local", "responsable_achats"),
+    ]
+    hache = bcrypt.hashpw(b"AuditPass123!", bcrypt.gensalt()).decode()
+    inseres: list[int] = []
+    with psycopg2.connect(url) as conn, conn.cursor() as cur:
+        for user_id, email, role in comptes:
+            cur.execute("SELECT 1 FROM utilisateurs WHERE id = %s", (user_id,))
+            if cur.fetchone() is None:
+                cur.execute(
+                    """
+                    INSERT INTO utilisateurs (id, nom, email, mot_de_passe_hache, role, actif)
+                    VALUES (%s, %s, %s, %s, %s, TRUE)
+                    """,
+                    (user_id, f"Test M4 {role}", email, hache, role),
+                )
+                inseres.append(user_id)
+    yield
+    if inseres:
+        with psycopg2.connect(url) as conn, conn.cursor() as cur:
+            cur.execute("DELETE FROM utilisateurs WHERE id = ANY(%s)", (inseres,))
 
 
 def _engine() -> StockIntelligenceEngine:
@@ -216,7 +253,7 @@ def test_run_endpoint_recalculates(client: TestClient) -> None:
     assert len(payload["analyses"]) == 3
 
 
-def test_auth_required_and_rbac_on_m4_routes(monkeypatch) -> None:
+def test_auth_required_and_rbac_on_m4_routes(monkeypatch, seed_m4_users) -> None:
     from app.core.security import create_token
 
     monkeypatch.setenv("STOCK_REQUIRE_AUTH", "true")
