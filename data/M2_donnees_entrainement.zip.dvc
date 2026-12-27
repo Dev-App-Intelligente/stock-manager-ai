@@ -1,0 +1,5 @@
+outs:
+- md5: 27073ff9abf3fcc3ff870e9f7011de47
+  size: 6911440
+  hash: md5
+  path: M2_donnees_entrainement.zip

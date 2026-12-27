@@ -1,0 +1,7 @@
+training:
+  max_products: 5
+  test_size: 30
+  validation_size: 30
+  folds: 3
+  fold_horizon: 30
+  random_state: 42
