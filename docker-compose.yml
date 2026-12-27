@@ -127,16 +127,16 @@ services:
     container_name: stock_mlflow
     restart: unless-stopped
     command:
-      - server
-      - --host
-      - 0.0.0.0
-      - --port
-      - "5000"
-      - --backend-store-uri
-      - sqlite:////mlflow/mlflow.db
-      - --artifacts-destination
-      - /mlflow/artifacts
-      - --serve-artifacts
+      - /bin/bash
+      - -c
+      - |
+        mlflow server \
+          --host 0.0.0.0 \
+          --port 5000 \
+          --workers 1 \
+          --backend-store-uri sqlite:////mlflow/mlflow.db \
+          --artifacts-destination /mlflow/artifacts \
+          --serve-artifacts
     ports:
       - "${MLFLOW_PORT:-5000}:5000"
     volumes:
