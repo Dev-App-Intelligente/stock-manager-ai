@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from backend.app.schemas.forecast import (
+from app.schemas.forecast import (
     ForecastGenerateRequest,
     ForecastGenerateResponse,
     ForecastMetrics,

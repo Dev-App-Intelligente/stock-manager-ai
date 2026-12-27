@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import categories, movements, products, stock, suppliers
+from app.api import categories, forecasts, movements, products, stock, suppliers
 from app.core.config import APP_TITLE, APP_VERSION
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.database.session import get_db
@@ -32,6 +32,7 @@ app.include_router(categories.router)
 app.include_router(suppliers.router)
 app.include_router(movements.router)
 app.include_router(stock.router)
+app.include_router(forecasts.router)
 
 
 @app.get("/health", tags=["Système"])

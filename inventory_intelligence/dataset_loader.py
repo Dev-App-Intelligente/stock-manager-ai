@@ -80,6 +80,15 @@ M2_MOVEMENT_TYPES: dict[str, MovementType] = {
 }
 
 FORECAST_COLUMNS = ("product_id", "date", "quantity", "lower", "upper", "model")
+#: Colonnes exportees par M3 (``scripts/generate_forecasts.py`` -> ``previsions_m4.csv``).
+M3_FORECAST_ALIASES: dict[str, tuple[str, ...]] = {
+    "product_id": ("product_id", "id_produit"),
+    "date": ("date", "date_prevue"),
+    "quantity": ("quantity", "quantite_prevue"),
+    "lower": ("lower", "borne_inf"),
+    "upper": ("upper", "borne_sup"),
+    "model": ("model", "modele"),
+}
 DEMAND_SOURCES = ("auto", "training", "raw")
 
 
@@ -312,17 +321,26 @@ def load_m2_dataset(
         )
 
     # -- previsions (M3) si fournies --------------------------------------
+    # Accepte le contrat M4 (product_id,date,quantity,...) et l'export M3
+    # (id_produit,date_prevue,quantite_prevue,borne_inf,borne_sup,modele).
     forecasts: list[ForecastPoint] = []
     if forecasts_file is not None:
         for row in iter_csv_rows(Path(forecasts_file)):
+            normalised = {
+                canonical: next(
+                    (row[alias] for alias in aliases if row.get(alias) not in (None, "")),
+                    "",
+                )
+                for canonical, aliases in M3_FORECAST_ALIASES.items()
+            }
             forecasts.append(
                 ForecastPoint.model_construct(
-                    product_id=row["product_id"],
-                    date=_parse_day(row["date"]),
-                    quantity=float(row["quantity"]),
-                    lower=float(row["lower"]) if row.get("lower") else None,
-                    upper=float(row["upper"]) if row.get("upper") else None,
-                    model=row.get("model") or None,
+                    product_id=normalised["product_id"],
+                    date=_parse_day(normalised["date"]),
+                    quantity=float(normalised["quantity"]),
+                    lower=float(normalised["lower"]) if normalised.get("lower") else None,
+                    upper=float(normalised["upper"]) if normalised.get("upper") else None,
+                    model=normalised.get("model") or None,
                 )
             )
 

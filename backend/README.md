@@ -59,6 +59,9 @@ Les tests utilisent la base `stock_db`, mais chaque test est annulé à la fin :
 | POST | /mouvements | Enregistrer une entrée, sortie, retour ou ajustement |
 | GET | /stock/etat | État de chaque produit (rupture, critique, a_commander, surstock, normal) |
 | GET | /stock/resume | Indicateurs globaux pour le tableau de bord |
+| POST | /api/forecasts/generate | Contrat M3 de génération de prévisions (placeholder 501 en attente du branchement M3/M5) |
+| GET | /api/forecasts/metrics | Contrat M3 des métriques de prévision (placeholder 501) |
+| GET | /api/forecasts/{product_id} | Contrat M3 de prévision d'un produit (placeholder 501) |
 
 ## Règles de gestion
 

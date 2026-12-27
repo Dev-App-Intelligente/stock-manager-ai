@@ -178,9 +178,12 @@ brutes seules (avant nettoyage M2) produisaient des recommandations absurdes
 **Seules les `SORTIE` constituent de la demande.**
 
 `forecasts.csv` (table `previsions`, produite par M3) : `product_id`, `date`,
-`quantity`, `lower`, `upper`, `model`. Le module attend **une prevision
-journaliere** par produit. Si `lower`/`upper` sont fournis, ils servent a
-estimer la dispersion quand l'historique est insuffisant.
+`quantity`, `lower`, `upper`, `model`. Le chargeur dataset M2 accepte aussi
+directement l'export M3 `results/previsions_m4.csv` avec ses colonnes
+francaises (`id_produit`, `date_prevue`, `quantite_prevue`, `borne_inf`,
+`borne_sup`, `modele`). Le module attend **une prevision journaliere** par
+produit. Si `lower`/`upper` sont fournis, ils servent a estimer la dispersion
+quand l'historique est insuffisant.
 
 ### 5.2 Implementation en production (M1)
 

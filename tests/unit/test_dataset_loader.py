@@ -202,6 +202,32 @@ def test_forecasts_file_and_as_of_override(m2_dataset: Path) -> None:
     assert forecasts[1].lower is None and forecasts[1].upper is None
 
 
+def test_forecasts_file_accepts_m3_export_columns(m2_dataset: Path) -> None:
+    """L'export M3 ``previsions_m4.csv`` utilise les colonnes francaises."""
+    forecasts_path = m2_dataset / "previsions_m4.csv"
+    _write_csv(
+        forecasts_path,
+        ["id_produit", "date_prevue", "quantite_prevue", "borne_inf", "borne_sup", "modele", "date_calcul"],
+        [
+            ["P1", "2026-06-02", "3.5", "2.5", "4.5", "sma_7", "2026-06-01 10:00:00"],
+            ["P1", "2026-06-03", "0.0", "", "", "naive", "2026-06-01 10:00:00"],
+        ],
+    )
+
+    repository, info = load_m2_dataset(
+        m2_dataset, forecasts_file=forecasts_path, as_of=date(2026, 5, 31)
+    )
+
+    assert info.forecasts_total == 2
+    forecast = repository.forecasts("P1")[0]
+    assert forecast.product_id == "P1"
+    assert forecast.date == date(2026, 6, 2)
+    assert forecast.quantity == pytest.approx(3.5)
+    assert forecast.lower == pytest.approx(2.5)
+    assert forecast.upper == pytest.approx(4.5)
+    assert forecast.model == "sma_7"
+
+
 def test_as_of_after_last_date_only_warns(m2_dataset: Path) -> None:
     _, info = load_m2_dataset(m2_dataset, as_of=date(2026, 6, 15))
     assert info.as_of == date(2026, 6, 15)
