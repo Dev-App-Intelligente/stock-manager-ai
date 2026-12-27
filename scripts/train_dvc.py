@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -40,7 +41,9 @@ config = TrainConfig(
     random_state=params["random_state"],
     artifacts_dir=Path("artifacts/forecasting"),
     results_dir=Path("results"),
-    mlflow_enabled=False,
+    mlflow_enabled=os.getenv("MLFLOW_ENABLED", "true").strip().lower()
+    not in {"0", "false", "no", "off"},
+    mlflow_tracking_uri=os.getenv("MLFLOW_TRACKING_URI"),
     **dataset_fingerprint(dataset),
 )
 
