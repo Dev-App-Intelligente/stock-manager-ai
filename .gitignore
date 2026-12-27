@@ -1,14 +1,47 @@
-.env
-venv/
-.venv/
+# Python
 __pycache__/
+*.py[cod]
 *.pyc
+*.egg-info/
+.venv/
+venv/
+
+# Tests / cache
 .pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# Environnement
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# MLflow local (base SQLite, artefacts et suivis)
+mlflow.db
+mlflow.db-*
+mlartifacts/
+mlruns/
+
+# Données locales / volumineuses
+dataset/
+data/dataset/
 data/raw/
 data/raw/*.csv
 data/processed/*.csv
 data/processed/*.zip
-*.log
 data/mapping_produits.csv
-dataset/
+
+# Artefacts modèles
+artifacts/
+
+# Résultats générés
+results/figures/
+
+# Système / logs
+.DS_Store
+Thumbs.db
+*.log
