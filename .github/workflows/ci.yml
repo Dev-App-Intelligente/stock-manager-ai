@@ -9,6 +9,8 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     services:
+      # PostgreSQL réel, initialisé avec le schéma du dépôt (database/init/*.sql).
+      # Les tests d'intégration M1 s'exécutent réellement dans le CI.
       postgres:
         image: postgres:16
         env:

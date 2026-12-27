@@ -106,6 +106,21 @@ def _bearer(authorization: str | None) -> str | None:
     return token or None
 
 
+def _user_is_active(user_id: int) -> bool:
+    """Vérifie dans PostgreSQL que l'utilisateur du jeton existe et est actif.
+
+    M1 et M4 partagent la table ``utilisateurs`` : désactiver un compte dans
+    l'interface (ou via l'API) doit révoquer immédiatement son accès aux deux
+    APIs, sans attendre l'expiration du jeton.
+    """
+    from inventory_intelligence.storage import _connect, database_url_from_env
+
+    with _connect(database_url_from_env()) as conn, conn.cursor() as cur:
+        cur.execute("SELECT actif FROM utilisateurs WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+    return row is not None and row[0] is True
+
+
 def get_current_user(authorization: str | None = Header(default=None)) -> AuthUser | None:
     """Retourne l'utilisateur du jeton, ou ``None`` si l'auth est desactivee."""
     token = _bearer(authorization)
@@ -138,6 +153,13 @@ def get_current_user(authorization: str | None = Header(default=None)) -> AuthUs
     if role not in ROLE_PERMISSIONS:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Role inconnu dans le jeton."
+        )
+    # Cohérence du compte avec la base utilisateurs partagée avec M1 : un compte
+    # supprimé ou désactivé est immédiatement révoqué ici aussi.
+    if auth_required() and not _user_is_active(user_id):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Utilisateur inactif ou introuvable.",
         )
     return AuthUser(id=user_id, email=email, role=role)
 

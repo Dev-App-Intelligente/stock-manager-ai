@@ -22,9 +22,10 @@ jour.to_csv(PROCESSED_DIR / "demande_journaliere.csv", index=False)
 weekly_demand(jour).to_csv(PROCESSED_DIR / "demande_hebdomadaire.csv", index=False)
 monthly_demand(jour).to_csv(PROCESSED_DIR / "demande_mensuelle.csv", index=False)
 
-print("4/7 Simulation fournisseurs / stock / réceptions (données synthétiques)...")
-fournisseurs, produits, mouvements = simulate(propre, jour)
+print("4/7 Simulation fournisseurs / catégories / stock / réceptions (données synthétiques)...")
+fournisseurs, categories, produits, mouvements = simulate(propre, jour)
 fournisseurs.to_csv(PROCESSED_DIR / "fournisseurs.csv", index=False)
+categories.to_csv(PROCESSED_DIR / "categories.csv", index=False)
 produits.to_csv(PROCESSED_DIR / "produits.csv", index=False)
 mouvements.to_csv(PROCESSED_DIR / "mouvements.csv", index=False)
 
@@ -38,7 +39,8 @@ feats.to_csv(PROCESSED_DIR / "features_journalieres.csv", index=False)
 print("6/7 Validation des données...")
 rapport_val = validate_all({
     "transactions": propre, "jour": jour, "semaine": weekly_demand(jour), "mois": monthly_demand(jour),
-    "fournisseurs": fournisseurs, "produits": produits, "mouvements": mouvements, "features": feats,
+    "fournisseurs": fournisseurs, "categories": categories, "produits": produits,
+    "mouvements": mouvements, "features": feats,
 })
 rapport_val.to_csv(PROCESSED_DIR / "validation_report.csv", index=False)
 print(f"   {int(rapport_val['ok'].sum())} contrôles réussis sur {len(rapport_val)}")

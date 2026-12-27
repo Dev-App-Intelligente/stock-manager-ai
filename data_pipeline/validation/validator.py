@@ -26,6 +26,7 @@ def validate_all(t: dict) -> pd.DataFrame:
     r = []
     tr, jour, sem, mois = t["transactions"], t["jour"], t["semaine"], t["mois"]
     four, prod, mvt, feat = t["fournisseurs"], t["produits"], t["mouvements"], t["features"]
+    cats = t.get("categories")
 
     # --- transactions propres
     f = "transactions_clean"
@@ -67,14 +68,21 @@ def validate_all(t: dict) -> pd.DataFrame:
     _add(r, f, "délai moyen entre 1 et 60 jours", four["delai_moyen"].between(1, 60).all())
     _add(r, f, "aucune valeur manquante", four.isna().sum().sum() == 0)
 
-    # --- produits
+    # --- produits (contrat d'import PostgreSQL)
     f = "produits"
     _add(r, f, "référence unique", prod["reference"].is_unique)
     _add(r, f, "fournisseur existant", prod["id_fournisseur"].isin(four["id"]).all())
+    _add(r, f, "catégorie et id_categorie présents", {"categorie", "id_categorie"} <= set(prod.columns))
     _add(r, f, "prix_unitaire > 0", (prod["prix_unitaire"] > 0).all())
     _add(r, f, "delai_livraison > 0", (prod["delai_livraison"] > 0).all())
     _add(r, f, "stock_actuel >= 0", (prod["stock_actuel"] >= 0).all())
     _add(r, f, "aucune valeur manquante", prod.isna().sum().sum() == 0)
+    if cats is not None and {"categorie", "id_categorie"} <= set(prod.columns):
+        _add(r, "categories", "id unique et noms non vides",
+             cats["id_categorie"].is_unique and cats["categorie"].dropna().astype(str).str.strip().ne("").all())
+        _add(r, f, "id_categorie connu dans categories.csv",
+             prod["id_categorie"].isin(cats["id_categorie"]).all(),
+             f"{prod['id_categorie'].nunique()} catégorie(s) référencée(s)")
 
     # --- mouvements
     f = "mouvements"
