@@ -134,6 +134,7 @@ services:
           --host 0.0.0.0 \
           --port 5000 \
           --workers 1 \
+          --allowed-hosts "mlflow.naoufalelouahabi.com,stock_mlflow,stock_mlflow:5000,mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000,10.*,172.*,192.168.*" \
           --backend-store-uri sqlite:////mlflow/mlflow.db \
           --artifacts-destination /mlflow/artifacts \
           --serve-artifacts
