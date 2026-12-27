@@ -2,12 +2,30 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, testing, "feature/**"]
+    branches: [main, develop, testing, taha, "feature/**"]
   pull_request:
 
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: stock_db
+          POSTGRES_USER: stock_user
+          POSTGRES_PASSWORD: change_moi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stock_user -d stock_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://stock_user:change_moi@localhost:5432/stock_db
+      SECRET_KEY: ci-secret-key-not-for-production
+      STOCK_REQUIRE_AUTH: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,9 +40,42 @@ jobs:
             -r backend/requirements.txt \
             -r inventory_intelligence/requirements.txt \
             -r requirements-dev.txt
+      - name: Initialiser le schéma PostgreSQL
+        run: |
+          python - <<'PY'
+          import glob
+          import os
+
+          import psycopg2
+
+          connection = psycopg2.connect(os.environ["DATABASE_URL"])
+          connection.autocommit = True
+          try:
+              with connection.cursor() as cursor:
+                  for path in sorted(glob.glob("database/init/*.sql")):
+                      with open(path, encoding="utf-8") as script:
+                          sql = "\n".join(
+                              line
+                              for line in script.read().splitlines()
+                              if not line.lstrip().startswith("--")
+                          ).strip()
+                          if sql:
+                              cursor.execute(sql)
+          finally:
+              connection.close()
+          PY
       - name: Lint (ruff)
         run: ruff check .
-      # PostgreSQl n'est pas lancé dans le CI : les tests d'intégration M1
-      # dépendant `DATABASE_URL` sont ignorés automatiquement par conftest.py.
       - name: Tests (pytest)
         run: pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer la configuration Compose
+        run: cp .env.example .env
+      - name: Valider docker-compose.yml
+        run: docker compose config --quiet
+      - name: Construire les images API, M4 et UI
+        run: docker compose build api m4 ui
