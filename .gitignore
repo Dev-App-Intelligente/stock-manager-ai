@@ -5,10 +5,12 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+env/
 
-# Tests / cache
+# Tests / cache / outils
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 .ipynb_checkpoints/
 .coverage
 htmlcov/
@@ -29,7 +31,7 @@ mlflow.db-*
 mlartifacts/
 mlruns/
 
-# Données locales / volumineuses
+# Données locales / volumineuses (~230 Mo, dont un CSV > 100 Mo)
 dataset/
 data/dataset/
 data/raw/
