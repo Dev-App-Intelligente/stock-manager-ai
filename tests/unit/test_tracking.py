@@ -97,7 +97,7 @@ def test_log_training_run_registers_and_serves_model(tmp_path):
 
     # Chaque nouvelle version est automatiquement promue alias champion.
     champion = client.get_model_version_by_alias("m3_test_10002", DEFAULT_MODEL_ALIAS)
-    assert champion.version == "2"
+    assert str(champion.version) == "2"
 
     loaded = mlflow.pyfunc.load_model("models:/m3_test_10002/2")
     forecast = loaded.predict(pd.DataFrame({"horizon": [3]}))
@@ -117,7 +117,7 @@ def test_log_training_run_registers_and_serves_model(tmp_path):
     assert promoted["version"] == "1"
     assert promoted["alias"] == "champion"
     champion = client.get_model_version_by_alias("m3_test_10002", "champion")
-    assert champion.version == "1"
+    assert str(champion.version) == "1"
 
     by_alias = load_registered_model(
         "10002",

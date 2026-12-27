@@ -24,7 +24,9 @@ constituent la contribution MLOps de Rania.
 - Scikit-learn 1.10.0
 - Statsmodels 0.15.0
 - Git et GitHub
-- Windows
+- Windows (poste de développement d'origine) + Linux/Docker pour la pile
+- MLflow 3.19.0 (serveur Docker, backend SQLite persistant)
+- GitHub Actions (CI) et Dokploy (déploiement continu)
 
 Les versions des bibliothèques sont enregistrées dans
 requirements-lock.txt.
@@ -43,6 +45,16 @@ les paramètres et les métriques agrégées.
 
 DVC conserve les données et les modèles dans son cache
 et dans un espace de stockage local.
+
+Le dataset réel étant livré sous forme de CSV extraits, les archives attendues
+par `dvc.yaml` sont reconstruites de façon déterministe (horodatage fixe) avec :
+
+```bash
+python scripts/prepare_dvc_archives.py --dataset-dir dataset --output-dir data
+```
+
+Le script produit `data/M2_donnees_stock.zip`, `data/M2_features.zip` et
+`data/M2_donnees_entrainement.zip` avec les CSV à la racine de chaque archive.
 
 ## 4. Architecture du pipeline
 
@@ -141,6 +153,9 @@ Les résultats détaillés sont conservés dans :
 
 Les modèles et les résultats détaillés sont suivis par DVC.
 
+Chaque entraînement journalise aussi ses runs, métriques, artefacts et versions
+de modèles dans MLflow (Model Registry) : voir la section 9.1.
+
 ## 9. Comparaison des expériences
 
 Deux expériences ont été réalisées sur des sous-ensembles
@@ -165,6 +180,58 @@ pour lesquels ces métriques sont définies.
 Les périmètres des deux expériences étant différents,
 cette comparaison démontre le suivi DVC mais ne permet
 pas de conclure à une amélioration des modèles.
+
+### 9.1 Exécution serveur du 27/12/2026 (MLflow + Docker)
+
+Le pipeline complet a été rejoué dans l'image trainer (`training/Dockerfile`)
+contre le serveur MLflow de la pile (`http://stock_mlflow:5000`) :
+
+```bash
+docker build -f training/Dockerfile -t stock_trainer:local .
+
+docker run --rm --name stock_trainer_run \
+  --network compose-transmit-solid-state-driver-wg2cwf_default \
+  -e MLFLOW_ENABLED=true \
+  -e MLFLOW_TRACKING_URI=http://stock_mlflow:5000 \
+  -e MLFLOW_EXPERIMENT=m3-demand-forecasting \
+  -e MLFLOW_MODEL_ALIAS=champion \
+  -e MLFLOW_RUN_NAME=production-run-20261227 \
+  -v /etc/dokploy/stock-manager-ai-dataset:/data/dataset:ro \
+  -v /etc/dokploy/stock-manager-ai-ml-output:/output \
+  stock_trainer:local
+```
+
+Résultats de ce run (5 produits, `params.yaml` inchangé) :
+
+| Élément | Valeur |
+|---|---:|
+| Archives reconstruites | 3 ZIP déterministes |
+| Validations stock + ML | OK |
+| Produits entraînés / réussis | 5 / 5 |
+| Run parent MLflow | `production-run-20261227` (`0e20a6e8…`) |
+| Runs produits MLflow | 5 (NAIVE ×3, SMA 7 ×2) |
+| Modèles enregistrés | 5 × `m3_forecast_<produit>` v1 |
+| Alias | `champion` sur chaque modèle |
+| MAE moyenne | 2,908571 |
+| RMSE moyenne | 5,810815 |
+| MAPE moyenne (3 produits définis) | 105,488760 |
+| WAPE moyenne (3 produits définis) | 120,118125 |
+| Prévisions générées | 150 lignes (5 produits × 30 jours) |
+
+Les métriques sont identiques à celles de la version 2 du tableau ci-dessus :
+le pipeline est reproductible. MLflow est consultable publiquement sur
+`https://mlflow.naoufalelouahabi.com` (expérience `m3-demand-forecasting`,
+runs, artefacts, model registry et alias `champion`). Le script
+`scripts/run_ml_pipeline.py` enchaîne archives → validations → préparation →
+entraînement → évaluation → génération des prévisions → vérification du cycle
+de vie MLflow (chargement du champion via le registry).
+
+Le modèle champion peut aussi servir directement les prévisions :
+
+```bash
+python scripts/generate_forecasts.py --from-registry --alias champion \
+  --product-id 10002 --output /tmp/previsions_champion.csv
+```
 
 ## 10. Installation
 
@@ -200,6 +267,26 @@ dvc metrics diff
 - dvc params diff : comparaison des paramètres.
 - dvc metrics show : consultation des métriques.
 - dvc metrics diff : comparaison des métriques.
+
+### Exécution sans DVC local (orchestrateur + Docker)
+
+Le même enchaînement peut être exécuté sans installer DVC :
+
+```bash
+# En local (MLflow optionnel)
+python -m scripts.run_ml_pipeline --dataset-dir dataset --no-mlflow
+
+# Avec MLflow
+MLFLOW_ENABLED=true MLFLOW_TRACKING_URI=http://stock_mlflow:5000 \
+python -m scripts.run_ml_pipeline --dataset-dir /data/dataset --export-dir /output
+```
+
+Dans la pile Compose, le service ponctuel `trainer` (profil `training`) est
+désactivé par défaut et ne démarre donc pas lors des déploiements :
+
+```bash
+docker compose --profile training run --rm trainer
+```
 
 ## 12. Stockage DVC local
 
@@ -258,20 +345,27 @@ ont ainsi été validées sur Windows.
 
 ## 14. Limites et perspectives
 
-- Le pipeline a été exécuté sur cinq produits réels.
-- L'entraînement complet des 1855 produits reste à réaliser.
-- Le stockage DVC est local et non partagé.
-- MLflow est actuellement désactivé dans le pipeline DVC.
-- Les performances prédictives restent à améliorer.
-- L'installation et la réexécution complète dans un
-  environnement Python neuf restent à vérifier.
+- Le pipeline d'entraînement paramétré (`params.yaml`) porte sur cinq produits réels ; le run complet des 1 855 produits a été réalisé séparément (section 7) mais ses artefacts/versions MLflow historiques ne sont pas dans le registre de production.
+- Le stockage DVC reste local et non partagé ; sur le serveur, les archives sont reconstruites depuis le dataset extrait et le registry MLflow persiste les modèles entraînés.
+- MLflow est activé dans le pipeline serveur ; les alias `champion` sont promus automatiquement à chaque nouvelle version, avec promotion manuelle possible via `scripts/promote_model.py`.
+- Les performances prédictives restent à améliorer (beaucoup de séries intermittentes, MAPE/WAPE instables).
+- La planification automatique des réentraînements (cron/Dokploy schedule) et la surveillance de dérive restent à ajouter.
 
-## 15. Conclusion
+## 15. CI/CD et déploiement
+
+- **CI GitHub Actions** (`.github/workflows/ci.yml`) : à chaque push sur `testing`, checkout, installation des dépendances, application du schéma PostgreSQL de test, `ruff check .` puis `pytest` (PostgreSQL réel + tests unitaires/intégration). Statut vert vérifié.
+- **Déploiement continu** : push sur `testing` → webhook GitHub App Dokploy (`https://dokploy.naoufalelouahabi.com/api/deploy/github`) → déploiement Compose automatique de la pile existante (`compose-transmit-solid-state-driver-wg2cwf`).
+- **Domaines publics** : application `https://stock.naoufalelouahabi.com`, MLflow `https://mlflow.naoufalelouahabi.com`, présentation `https://presentation.naoufalelouahabi.com`.
+- **Service `trainer`** : profil Compose `training`, non démarré par le déploiement continu ; exécution manuelle pour rejouer le pipeline et alimenter MLflow.
+
+## 16. Conclusion
 
 Le pipeline permet le versioning des données et des modèles,
 la validation automatisée des datasets, la gestion des
-paramètres, l'entraînement reproductible et le suivi
-des métriques.
+paramètres, l'entraînement reproductible, le suivi MLflow
+des runs et le versionnage des modèles dans le Model Registry
+avec alias `champion`, ainsi qu'une génération de prévisions
+directement depuis le registry.
 
 Il facilite la traçabilité des traitements et l'intégration
 du module forecasting dans le cadre du projet Stock Manager AI.

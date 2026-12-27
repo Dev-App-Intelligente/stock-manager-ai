@@ -311,6 +311,7 @@ Options principales :
 | `--mlflow-tracking-uri` | `$MLFLOW_TRACKING_URI` ou `sqlite:///mlflow.db` | backend MLflow |
 | `--mlflow-experiment` | `m3-demand-forecasting` | expérience MLflow |
 | `--mlflow-register-models` | activé | enregistrement dans le registry |
+| `--mlflow-model-alias` | `champion` | alias attribué à chaque nouvelle version (vide pour désactiver) |
 | `--mlflow-run-name` | `train_all-<horodatage>` | nom du run parent |
 | `--n-jobs` | `1` | produits traités en parallèle |
 
@@ -348,10 +349,20 @@ Options :
 python scripts/generate_forecasts.py --horizon 7
 python scripts/generate_forecasts.py --product-id 85099B --horizon 30
 python scripts/generate_forecasts.py --output /tmp/previsions.csv
+
+# Servir depuis le Model Registry MLflow (alias champion)
+python scripts/generate_forecasts.py \
+  --from-registry --alias champion \
+  --product-id 10002 --output /tmp/previsions_champion.csv
 ```
 
 Le fichier `results/previsions_m4.csv` contient **55 650 lignes**
 (1 855 produits × 30 jours) au format `prévisions`.
+
+> Le mode `--from-registry` charge le modèle pyfunc enregistré sous
+> `m3_forecast_<product_id>@<alias>` : il ne dépend pas du dossier local
+> `artifacts/forecasting/`. L'intervalle de confiance utilise l'alpha
+> enregistré dans les métadonnées du modèle (`0.05` par défaut).
 
 ### 8.4 Utilisation programmatique
 
@@ -386,55 +397,58 @@ cumul = service.cumulative_demand("85099B", lead_time=7)
 
 Chaque entraînement journalise :
 
-- un **run parent** par lot `train_all` avec l’empreinte SHA-256 du dataset et les CSV de résultats ;
+- un **run parent** par lot `train_all` (nom explicite, empreinte SHA-256 du dataset, métriques moyennes `mean_test_*` et CSV de résultats) ;
 - un **run enfant** par produit avec métriques `validation_*` / `test_*`, tags et artefacts ;
-- un modèle pyfunc dans le **Model Registry** sous `m3_forecast_<product_id>` ; chaque réentraînement crée une nouvelle version.
+- un modèle pyfunc dans le **Model Registry** sous `m3_forecast_<product_id>` ; chaque réentraînement crée une nouvelle version et la promeut automatiquement avec l'alias `champion`.
 
-Backend local :
-
-```text
-Tracking URI : sqlite:///mlflow.db
-Expérience   : m3-demand-forecasting
-Artefacts    : mlartifacts/
-```
-
-Run complet :
+En production, MLflow tourne dans la pile Docker sur
+`https://mlflow.naoufalelouahabi.com` (backend SQLite persistant
+`sqlite:////mlflow/mlflow.db`, artefacts dans `/mlflow/artifacts`, volume
+Docker `mlflow_data`) :
 
 ```text
-Run parent : full-retrain-20261219
-Run ID     : d3b2c367cab14b10a2146e2bbfe05336
-Statut     : FINISHED
-Enfants    : 1 855 runs FINISHED
-Registry   : 1 858 modèles (1 855 réels + 3 démos P001–P003)
+Expérience    : m3-demand-forecasting
+Modèles       : m3_forecast_<product_id> (pyfunc ForecastPyFunc)
+Run parent    : production-run-20261227
+Run ID        : 0e20a6e8828a4bbdbfe55a5f4c5d08c6
+Enfants       : 5 runs FINISHED (10002, 10125, 10133, 10135, 11001)
+Registry      : 5 modèles, version 1, alias champion
+Artefacts     : metrics.csv, model_comparison.csv, metadata.json, modèle pyfunc
 ```
 
-Consulter l’interface :
+Le run complet historique (1 855 produits, 19/12/2026) reste documenté
+ci-dessus dans la section 7 ; il a été réalisé dans un MLflow local
+(`sqlite:///mlflow.db`) et ses artefacts ne sont pas versionnés dans Git.
 
-```bash
-mlflow server \
-  --backend-store-uri sqlite:///mlflow.db \
-  --default-artifact-root ./mlartifacts \
-  --host 127.0.0.1 \
-  --port 5000
-```
-
-Puis ouvrir `http://127.0.0.1:5000`.
-
-Recharger un modèle enregistré :
+Recharger un modèle enregistré par version ou par alias :
 
 ```python
 import mlflow
 import pandas as pd
 
-mlflow.set_tracking_uri("sqlite:///mlflow.db")
+mlflow.set_tracking_uri("http://stock_mlflow:5000")
 
-model = mlflow.pyfunc.load_model("models:/m3_forecast_85099B/1")
+model = mlflow.pyfunc.load_model("models:/m3_forecast_10002@champion")
 forecast = model.predict(pd.DataFrame({"horizon": [30]}))
 ```
 
-`mlflow.db`, `mlartifacts/` et `artifacts/forecasting/` sont locaux et ignorés
-par Git. Pour un déploiement partagé, utiliser un serveur MLflow distant et
-partager le stockage d’artefacts.
+Promouvoir une version explicitement :
+
+```bash
+python scripts/promote_model.py --product-id 10002 --alias champion
+python scripts/promote_model.py --product-id 10002 --version 1 --alias champion
+```
+
+Servir les prévisions depuis le registry :
+
+```bash
+MLFLOW_TRACKING_URI=http://stock_mlflow:5000 \
+python scripts/generate_forecasts.py --from-registry --alias champion \
+  --product-id 10002 --output /tmp/previsions_champion.csv
+```
+
+Les alias et versions sont consultables dans l'interface MLflow
+(`Models` → `m3_forecast_<product_id>`).
 
 ---
 
@@ -464,14 +478,17 @@ GET  /api/forecasts/metrics
 GET  /api/forecasts/{product_id}
 ```
 
-Les routes dans `backend/app/api/forecasts.py` sont actuellement des contrats
-qui retournent `501`. M5 devra :
+Les routes de `backend/app/api/forecasts.py` sont implémentées et lisent
+directement les résultats M3 persistés dans `results/` (`FORECAST_RESULTS_DIR`,
+par défaut `/app/results` dans l'image API) :
 
-1. appeler `ForecastService` ;
-2. transformer le DataFrame plat en structure `ProductForecast` avec `points` ;
-3. persister les prévisions dans PostgreSQL (table `prévisions`) ;
-4. résoudre le mapping entre `product_id` texte M2/M3 et `produits.id` numérique M1 ;
-5. planifier les réentraînements et l’exposition dans le dashboard Streamlit.
+- `GET /api/forecasts/metrics` → métriques par produit ;
+- `GET /api/forecasts/{product_id}` → prévisions d'un produit ;
+- `POST /api/forecasts/generate` → prévisions persistées (aucun réentraînement à la volée).
+
+Les prévisions sont importées dans PostgreSQL (table `prévisions`) par
+`scripts/import_dataset.py` et consommées par M4. Le réentraînement reste
+explicite via le pipeline M3 / Docker (`trainer`) ou DVC.
 
 ---
 
@@ -501,10 +518,10 @@ La CI GitHub Actions exécute `ruff check .` puis `pytest`.
 ## 12. Limites connues
 
 - **Variables exogènes absentes du dataset réel** : `promo`, `is_holiday` et `stockout_flag` sont supportées par le code mais pas fournies par M2 actuellement.
-- **Endpoints FastAPI réels, PostgreSQL et Streamlit** : à implémenter par M5.
-- **Mapping des identifiants** : les références texte M2/M3 ne sont pas encore reliées à `produits.id`.
+- **Endpoints FastAPI, PostgreSQL et Streamlit** : intégrés dans la pile complète (M1/M4/M5) ; l'API lit les CSV M3 et M4 lit la table `prévisions`.
+- **Mapping des identifiants** : assuré à l'import par `scripts/import_dataset.py` (référence texte → `produits.id`).
 - **Produits sans historique** : aucun modèle *cold start* global ou par catégorie n’est implémenté ; M3 nécessite un historique suffisant.
 - **Réentraînement périodique** : la capacité et le versionnage MLflow existent, la planification reste à brancher côté M5/exploitation.
 - **Surveillance de dérive** : les écarts validation/test sont mesurables, mais aucune alerte automatique n’est encore configurée.
 - **Garde-fou de parcimonie** : un modèle complexe peut être retenu avec un gain marginal en validation puis se dégrader sur le test ; un repli Naïve automatique pourrait être ajouté.
-- **Taille des artefacts** : les modèles locaux et MLflow représentent plusieurs Go et ne sont pas versionnés dans Git.
+- **Taille des artefacts** : les modèles locaux et MLflow représentent plusieurs Go et ne sont pas versionnés dans Git ; le registry MLflow de production contient les versions entraînées côté serveur (5 produits via `params.yaml`).

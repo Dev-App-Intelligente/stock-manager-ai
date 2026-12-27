@@ -17,6 +17,14 @@ La branche `testing` regroupe l'ensemble des modules développés par l'équipe.
 | **M4 — Stock Intelligence & Decision Support** | Analyse des stocks, alertes, recommandations de réapprovisionnement, API REST, export CSV | Naoufal | `inventory_intelligence/` | [inventory_intelligence/README.md](inventory_intelligence/README.md), [docs/api/stock_intelligence.md](docs/api/stock_intelligence.md) |
 | **M5 — Interface & intégration** | Interface Streamlit, client API, auth/rôles/journal, Docker | Taha | `frontend/` | [frontend/README.md](frontend/README.md), [docs/integration_matrix.md](docs/integration_matrix.md), [docs/modules/M5_README.md](docs/modules/M5_README.md) |
 
+### URLs publiques (déploiement Dokploy)
+
+| Service | URL |
+|---|---|
+| Application (Streamlit) | https://stock.naoufalelouahabi.com |
+| MLflow (runs, artefacts, Model Registry) | https://mlflow.naoufalelouahabi.com |
+| Présentation de l'équipe | https://presentation.naoufalelouahabi.com |
+
 ## 2. Architecture et arborescence
 
 ```text
@@ -33,8 +41,10 @@ stock-manager-ai/
 ├── tests/                      # tests unitaires et d'intégration de tous les modules
 ├── docs/                       # documentation par module et contrats d'API
 ├── dataset/                    # dataset réel M2 local (ignoré par Git, ~230 Mo)
+├── training/                   # image Docker du pipeline ML (profil training)
+├── presentation/               # présentation statique de l'équipe (nginx)
 ├── dvc.yaml / dvc.lock         # pipeline MLOps reproductible
-├── docker-compose.yml          # pile complète : db, importer, api, m4, ui, pgadmin
+├── docker-compose.yml          # pile : db, importer, api, m4, ui, pgadmin, mlflow, presentation, trainer (profil)
 └── requirements*.txt           # dépendances par module
 ```
 
@@ -104,6 +114,8 @@ docker compose up -d --build
 | Interface Streamlit | http://localhost:8501 |
 | API M1 + routes M3 | http://localhost:8000/docs |
 | API M4 | http://localhost:8001/docs |
+| MLflow | http://localhost:5000 |
+| Présentation | http://localhost:8080 |
 | pgAdmin | http://localhost:5050 |
 | PostgreSQL | `localhost:5433` |
 
@@ -205,13 +217,29 @@ journal). Voir [frontend/README.md](frontend/README.md) et
 ## 6. Pipeline MLOps et prévisions M3
 
 ```bash
-# Générer les prévisions pour M4 à partir des modèles entraînés
-python scripts/generate_forecasts.py
+# Pipeline complet : archives -> validations -> préparation -> entraînement
+# (MLflow + Model Registry + alias champion) -> évaluation -> prévisions
+python -m scripts.run_ml_pipeline --dataset-dir dataset --no-mlflow
 
-# Pipeline DVC reproductible (validation M2, préparation, entraînement, évaluation)
+# En Docker, avec le MLflow de la pile (profil ponctuel "training")
+docker compose --profile training run --rm trainer
+
+# Générer les prévisions pour M4 (artefacts locaux ou registry MLflow)
+python scripts/generate_forecasts.py
+python scripts/generate_forecasts.py --from-registry --alias champion --product-id 10002
+
+# Promouvoir explicitement une version de modèle
+python scripts/promote_model.py --product-id 10002 --version 1 --alias champion
+
+# Pipeline DVC reproductible (équivalent)
 dvc repro
 dvc dag
 ```
+
+Chaque entraînement crée un run parent, un run par produit, des artefacts et
+des versions de modèles dans le Model Registry MLflow (`m3_forecast_<produit>`)
+automatiquement promues avec l'alias `champion`. La CI GitHub Actions exécute
+`ruff` et `pytest` ; le push sur `testing` déclenche le déploiement Dokploy.
 
 Voir [docs/modules/M3_README.md](docs/modules/M3_README.md) et
 [docs/MLOPS_DVC.md](docs/MLOPS_DVC.md).

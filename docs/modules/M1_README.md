@@ -109,7 +109,7 @@ L'entraînement du catalogue complet reste à réaliser.
 Le remote DVC est local. La récupération depuis un autre
 ordinateur nécessite un accès aux objets DVC.
 
-MLflow est désactivé dans le pipeline DVC actuel.
+MLflow est activé dans le pipeline serveur (runs, artefacts, Model Registry et alias `champion`) ; voir `docs/MLOPS_DVC.md`.
 
 ## Collaboration
 

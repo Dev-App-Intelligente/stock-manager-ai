@@ -166,10 +166,7 @@ def generate_batch_from_registry(
             model = load_registered_model(
                 product_id, alias=alias, tracking_uri=tracking_uri
             )
-            forecast = model.predict(
-                pd.DataFrame({"horizon": [horizon]}),
-                params={"horizon": horizon, "alpha": alpha},
-            )
+            forecast = model.predict(pd.DataFrame({"horizon": [horizon]}))
             forecast = forecast[FORECAST_COLUMNS].copy()
             forecast["date_prevue"] = pd.to_datetime(
                 forecast["date_prevue"]
