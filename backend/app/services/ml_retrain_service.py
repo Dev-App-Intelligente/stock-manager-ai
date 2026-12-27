@@ -21,6 +21,8 @@ import struct
 import tarfile
 import tempfile
 import threading
+import urllib.error
+import urllib.request
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -32,6 +34,7 @@ from urllib.parse import quote, urlencode
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.security import create_token
 from app.models.inventory import JournalAction, Utilisateur
 from app.services.forecast_service import results_dir
 
@@ -736,6 +739,46 @@ def _int_or_none(value: Any) -> int | None:
         return None
 
 
+def _refresh_m4_in_background(token: str, base_url: str, timeout: int = 240) -> None:
+    """Préchauffe M4 après application des nouvelles prévisions."""
+    try:
+        request = urllib.request.Request(
+            f"{base_url.rstrip('/')}/api/v1/stock-intelligence/run",
+            data=b"{}",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {token}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=timeout):
+            pass
+    except (OSError, urllib.error.URLError, urllib.error.HTTPError):
+        # M4 recalcule aussi à la demande via refresh_if_changed : un échec ici
+        # n'invalide pas l'application des prévisions.
+        return
+
+
+def _schedule_m4_refresh(db: Session, user_id: int | None) -> None:
+    if user_id is None:
+        return
+    author = db.get(Utilisateur, user_id)
+    if author is None:
+        return
+    try:
+        token = create_token(author.id, author.email, author.role)
+    except Exception:  # noqa: BLE001 - SECRET_KEY absente en test/mode dégradé
+        return
+    base_url = os.getenv("M4_API_URL", "http://stock_m4:8001")
+    thread = threading.Thread(
+        target=_refresh_m4_in_background,
+        args=(token, base_url),
+        name="m4-refresh-after-retrain",
+        daemon=True,
+    )
+    thread.start()
+
+
 def _latest_container(client: Any) -> dict[str, Any] | None:
     containers = client.list_containers(all=True)
     if not containers:
@@ -848,7 +891,7 @@ def apply_results(
             "evaluations_rows": db_report["evaluations_rows"],
             "previsions_total_rows": previsions_report["total_rows"],
             "metrics_total_rows": metrics_report["total_rows"],
-            "m4_refresh": "automatique à la prochaine requête M4 (détection de version)",
+            "m4_refresh": "recalcul M4 lancé en arrière-plan",
         }
         _log_journal(
             db,
@@ -856,6 +899,7 @@ def apply_results(
             user_id=user_id,
             details={"container_id": container_id, "job_id": job_id, "apply": report},
         )
+        _schedule_m4_refresh(db, user_id)
         return report
 
 

@@ -358,6 +358,29 @@ ont ainsi été validées sur Windows.
 - **Domaines publics** : application `https://stock.naoufalelouahabi.com`, MLflow `https://mlflow.naoufalelouahabi.com`, présentation `https://presentation.naoufalelouahabi.com`.
 - **Service `trainer`** : profil Compose `training`, non démarré par le déploiement continu ; exécution manuelle pour rejouer le pipeline et alimenter MLflow.
 
+### 15.1 Réentraînement depuis l'interface (admin)
+
+L'onglet **Prévisions → Réentraînement des modèles M3** propose aux administrateurs
+un bouton **« Lancer un réentraînement M3 »** et le suivi de l'état du dernier job :
+
+- `POST /api/forecasts/retrain` (permission `manage_models`, admin uniquement) crée
+  et démarre un conteneur ponctuel `stock_retrain_*` à partir de l'image
+  `stock_trainer:local`, via le socket Docker monté dans `stock_api` ;
+- `GET /api/forecasts/retrain/status` renvoie l'état, la durée, la fin du job et la fin
+  du journal du conteneur ;
+- à la fin du run, l'API applique automatiquement les artefacts : fusion des
+  prévisions/métriques dans `/app/results` (volume persistant
+  `/etc/dokploy/stock-manager-ai-results`), mise à jour des tables `previsions` et
+  `evaluations_modeles`, puis préchauffage M4 (`/api/v1/stock-intelligence/run`) ;
+- les actions `LANCEMENT_REENTRAINEMENT_M3` et `REENTRAINEMENT_M3_APPLIQUE` sont
+  journalisées dans `journal_actions`.
+- Le run porte sur les 5 produits de `params.yaml` (`max_products: 5`) et dure
+  environ 3 minutes ; chaque nouvelle version MLflow reçoit automatiquement l'alias
+  `champion`.
+
+Variables Compose : `ML_RETRAIN_ENABLED`, `ML_RETRAIN_IMAGE`,
+`ML_RETRAIN_NETWORK`, `ML_RETRAIN_DATASET_HOST`, `ML_RETRAIN_OUTPUT_HOST`.
+
 ## 16. Conclusion
 
 Le pipeline permet le versioning des données et des modèles,

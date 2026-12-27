@@ -110,7 +110,7 @@ services:
       STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://stock_api:8000}
       M4_API_URL: ${DOCKER_M4_API_URL:-http://stock_m4:8001}
       STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
-      API_TIMEOUT_SECONDS: ${API_TIMEOUT_SECONDS:-15}
+      API_TIMEOUT_SECONDS: ${API_TIMEOUT_SECONDS:-60}
     ports:
       - "${UI_PORT:-8501}:8501"
     depends_on:
