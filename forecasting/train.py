@@ -70,6 +70,7 @@ class TrainConfig:
     mlflow_experiment: str = mlflow_tracking.DEFAULT_EXPERIMENT
     mlflow_register_models: bool = True
     mlflow_model_prefix: str = mlflow_tracking.DEFAULT_MODEL_PREFIX
+    mlflow_model_alias: str | None = mlflow_tracking.DEFAULT_MODEL_ALIAS
     mlflow_run_name: str | None = None
     # Parallélisme par produit pour ``train_all`` (1 = séquentiel).
     n_jobs: int = 1
@@ -619,6 +620,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Préfixe des modèles enregistrés (m3_forecast_<product_id>)",
     )
     parser.add_argument(
+        "--mlflow-model-alias",
+        default=mlflow_tracking.DEFAULT_MODEL_ALIAS,
+        help=(
+            "Alias MLflow attribué à chaque nouvelle version enregistrée "
+            "(défaut : champion ; chaîne vide pour désactiver)"
+        ),
+    )
+    parser.add_argument(
         "--mlflow-run-name",
         default=None,
         help="Nom du run parent (défaut : train_all-<horodatage>)",
@@ -647,6 +656,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         mlflow_experiment=args.mlflow_experiment,
         mlflow_register_models=args.mlflow_register_models,
         mlflow_model_prefix=args.mlflow_model_prefix,
+        mlflow_model_alias=args.mlflow_model_alias or None,
         mlflow_run_name=args.mlflow_run_name,
         n_jobs=args.n_jobs,
         dataset_source=dataset_info["dataset_source"],

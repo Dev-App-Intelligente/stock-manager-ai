@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from forecasting import mlflow_tracking
 from forecasting.mlflow_tracking import dataset_fingerprint
 from forecasting.train import TrainConfig, train_all
 
@@ -44,6 +45,12 @@ config = TrainConfig(
     mlflow_enabled=os.getenv("MLFLOW_ENABLED", "true").strip().lower()
     not in {"0", "false", "no", "off"},
     mlflow_tracking_uri=os.getenv("MLFLOW_TRACKING_URI"),
+    mlflow_experiment=os.getenv(
+        "MLFLOW_EXPERIMENT", mlflow_tracking.DEFAULT_EXPERIMENT
+    ),
+    mlflow_model_alias=os.getenv("MLFLOW_MODEL_ALIAS", "champion") or None,
+    mlflow_run_name=os.getenv("MLFLOW_RUN_NAME") or None,
+    n_jobs=max(1, int(os.getenv("TRAIN_N_JOBS", "1"))),
     **dataset_fingerprint(dataset),
 )
 

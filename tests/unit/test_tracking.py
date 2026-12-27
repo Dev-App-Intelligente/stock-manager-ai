@@ -3,7 +3,13 @@ import json
 import pandas as pd
 
 from forecasting.baseline import NaiveModel
-from forecasting.mlflow_tracking import log_training_run, registered_model_name
+from forecasting.mlflow_tracking import (
+    DEFAULT_MODEL_ALIAS,
+    load_registered_model,
+    log_training_run,
+    promote_model_version,
+    registered_model_name,
+)
 from forecasting.train import TrainConfig, TrainingResult, save_model, train_all
 
 
@@ -89,12 +95,39 @@ def test_log_training_run_registers_and_serves_model(tmp_path):
     versions = client.search_model_versions("name='m3_test_10002'")
     assert {str(version.version) for version in versions} == {"1", "2"}
 
+    # Chaque nouvelle version est automatiquement promue alias champion.
+    champion = client.get_model_version_by_alias("m3_test_10002", DEFAULT_MODEL_ALIAS)
+    assert champion.version == "2"
+
     loaded = mlflow.pyfunc.load_model("models:/m3_test_10002/2")
     forecast = loaded.predict(pd.DataFrame({"horizon": [3]}))
     assert len(forecast) == 3
     assert (forecast["id_produit"] == "10002").all()
     assert (forecast["modele"] == "naive").all()
     assert forecast["date_prevue"].iloc[0] == pd.Timestamp("2024-02-10")
+
+    # Promotion explicite d'une version antérieure puis chargement par alias.
+    promoted = promote_model_version(
+        "10002",
+        version=1,
+        prefix="m3_test",
+        tracking_uri=config.mlflow_tracking_uri,
+    )
+    assert promoted["model_name"] == "m3_test_10002"
+    assert promoted["version"] == "1"
+    assert promoted["alias"] == "champion"
+    champion = client.get_model_version_by_alias("m3_test_10002", "champion")
+    assert champion.version == "1"
+
+    by_alias = load_registered_model(
+        "10002",
+        alias="champion",
+        prefix="m3_test",
+        tracking_uri=config.mlflow_tracking_uri,
+    )
+    alias_forecast = by_alias.predict(pd.DataFrame({"horizon": [2]}))
+    assert len(alias_forecast) == 2
+    assert (alias_forecast["id_produit"] == "10002").all()
 
 
 def test_train_all_creates_mlflow_batch_run(tmp_path, monkeypatch):

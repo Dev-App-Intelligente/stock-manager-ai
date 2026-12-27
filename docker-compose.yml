@@ -163,6 +163,39 @@ services:
       timeout: 5s
       retries: 5
 
+  # Pipeline ML reproductible (archives -> validation -> entraînement -> MLflow
+  # -> prévisions). Service ponctuel hors déploiement : profil "training".
+  #   docker compose --profile training run --rm trainer
+  trainer:
+    profiles: ["training"]
+    build:
+      context: .
+      dockerfile: training/Dockerfile
+    container_name: stock_trainer
+    restart: "no"
+    environment:
+      MLFLOW_ENABLED: "true"
+      MLFLOW_TRACKING_URI: http://stock_mlflow:5000
+      MLFLOW_EXPERIMENT: m3-demand-forecasting
+      MLFLOW_MODEL_ALIAS: champion
+      DATASET_DIR: /data/dataset
+      ML_PIPELINE_EXPORT_DIR: /output
+    volumes:
+      - ./dataset:/data/dataset:ro
+      - trainer_output:/output
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    command:
+      - python
+      - -m
+      - scripts.run_ml_pipeline
+      - --dataset-dir
+      - /data/dataset
+      - --export-dir
+      - /output
+
 volumes:
   pgdata:
   mlflow_data:
+  trainer_output:

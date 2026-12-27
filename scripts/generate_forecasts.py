@@ -24,6 +24,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from forecasting.mlflow_tracking import (
+    DEFAULT_MODEL_ALIAS,
+    load_registered_model,
+)
 from forecasting.predict import ForecastService
 
 DEFAULT_ARTIFACTS = Path("artifacts/forecasting")
@@ -31,6 +35,15 @@ DEFAULT_METRICS = Path("results/metrics.csv")
 DEFAULT_OUTPUT = Path("results/previsions_m4.csv")
 DEFAULT_HORIZON = 30
 DEFAULT_ALPHA = 0.05
+FORECAST_COLUMNS = [
+    "id_produit",
+    "date_prevue",
+    "quantite_prevue",
+    "borne_inf",
+    "borne_sup",
+    "modele",
+    "date_calcul",
+]
 
 
 def _positive_int(value: str) -> int:
@@ -88,6 +101,24 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             "valides de --metrics."
         ),
     )
+    parser.add_argument(
+        "--from-registry",
+        action="store_true",
+        help=(
+            "Charge chaque modèle depuis le MLflow Model Registry (alias) "
+            "au lieu de artifacts/forecasting."
+        ),
+    )
+    parser.add_argument(
+        "--alias",
+        default=DEFAULT_MODEL_ALIAS,
+        help="Alias MLflow utilisé avec --from-registry (défaut : champion).",
+    )
+    parser.add_argument(
+        "--tracking-uri",
+        default=None,
+        help="URI MLflow pour --from-registry (défaut : $MLFLOW_TRACKING_URI).",
+    )
     return parser.parse_args(argv)
 
 
@@ -119,17 +150,60 @@ def resolve_product_ids(
     return product_ids
 
 
+def generate_batch_from_registry(
+    product_ids: Sequence[str],
+    *,
+    alias: str = DEFAULT_MODEL_ALIAS,
+    tracking_uri: str | None = None,
+    horizon: int = DEFAULT_HORIZON,
+    alpha: float = DEFAULT_ALPHA,
+) -> tuple[pd.DataFrame, list[dict]]:
+    """Prévoit en chargeant les modèles champions depuis le Model Registry."""
+    frames: list[pd.DataFrame] = []
+    errors: list[dict] = []
+    for product_id in product_ids:
+        try:
+            model = load_registered_model(
+                product_id, alias=alias, tracking_uri=tracking_uri
+            )
+            forecast = model.predict(
+                pd.DataFrame({"horizon": [horizon]}),
+                params={"horizon": horizon, "alpha": alpha},
+            )
+            forecast = forecast[FORECAST_COLUMNS].copy()
+            forecast["date_prevue"] = pd.to_datetime(
+                forecast["date_prevue"]
+            ).dt.strftime("%Y-%m-%d")
+            forecast["date_calcul"] = pd.to_datetime(
+                forecast["date_calcul"]
+            ).dt.strftime("%Y-%m-%d %H:%M:%S.%f")
+            frames.append(forecast)
+        except Exception as exc:  # noqa: BLE001 - un produit en erreur n'arrête pas le lot
+            errors.append({"product_id": str(product_id), "error": str(exc)})
+    data = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    return data, errors
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Génère le fichier de prévisions et retourne un code de sortie."""
     args = parse_args(argv)
 
     product_ids = resolve_product_ids(args.metrics, args.product_ids)
-    service = ForecastService(args.artifacts)
-    forecasts, errors = service.generate_batch(
-        product_ids=product_ids,
-        horizon=args.horizon,
-        alpha=args.alpha,
-    )
+    if args.from_registry:
+        forecasts, errors = generate_batch_from_registry(
+            product_ids,
+            alias=args.alias,
+            tracking_uri=args.tracking_uri,
+            horizon=args.horizon,
+            alpha=args.alpha,
+        )
+    else:
+        service = ForecastService(args.artifacts)
+        forecasts, errors = service.generate_batch(
+            product_ids=product_ids,
+            horizon=args.horizon,
+            alpha=args.alpha,
+        )
 
     if forecasts.empty:
         print("Aucune prévision générée.")

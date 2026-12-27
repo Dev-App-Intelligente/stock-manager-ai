@@ -24,6 +24,7 @@ import pandas as pd
 DEFAULT_EXPERIMENT = "m3-demand-forecasting"
 DEFAULT_TRACKING_URI = "sqlite:///mlflow.db"
 DEFAULT_MODEL_PREFIX = "m3_forecast"
+DEFAULT_MODEL_ALIAS = "champion"
 
 PYFUNC_REQUIREMENTS = [
     "pandas",
@@ -223,14 +224,90 @@ def log_training_run(
             await_registration_for=30,
         )
         version = getattr(model_info, "registered_model_version", None)
+        alias = getattr(config, "mlflow_model_alias", DEFAULT_MODEL_ALIAS)
         if model_name:
             mlflow.set_tag("registered_model_name", model_name)
             mlflow.set_tag("registered_model_version", str(version))
+            if version is not None and alias:
+                mlflow.MlflowClient().set_registered_model_alias(
+                    model_name, str(alias), str(version)
+                )
+                mlflow.set_tag("registered_model_alias", str(alias))
 
         return {
             "run_id": run.info.run_id,
             "model_version": str(version) if version is not None else None,
         }
+
+
+def _tracking_uri(tracking_uri: str | None = None) -> str:
+    return tracking_uri or os.getenv("MLFLOW_TRACKING_URI") or DEFAULT_TRACKING_URI
+
+
+def promote_model_version(
+    product_id: str,
+    *,
+    version: str | int | None = None,
+    alias: str = DEFAULT_MODEL_ALIAS,
+    prefix: str = DEFAULT_MODEL_PREFIX,
+    tracking_uri: str | None = None,
+) -> dict[str, str | None]:
+    """Promeut une version de modèle en lui attachant un alias MLflow.
+
+    Si ``version`` est omis, la version enregistrée la plus récente est
+    utilisée. L'alias ``champion`` désigne le modèle servi en production.
+    """
+    if not alias:
+        raise ValueError("L'alias de promotion ne peut pas être vide.")
+    mlflow = _mlflow()
+    mlflow.set_tracking_uri(_tracking_uri(tracking_uri))
+    client = mlflow.MlflowClient()
+    model_name = registered_model_name(product_id, prefix=prefix)
+    versions = client.search_model_versions(f"name='{model_name}'")
+    if not versions:
+        raise ValueError(f"Aucune version enregistrée pour {model_name}.")
+
+    version_ids = {str(item.version) for item in versions}
+    if version is None:
+        selected = max(versions, key=lambda item: int(item.version))
+    else:
+        selected = next(
+            (item for item in versions if str(item.version) == str(version)), None
+        )
+        if selected is None:
+            raise ValueError(
+                f"Version {version} introuvable pour {model_name} "
+                f"(disponibles : {', '.join(sorted(version_ids, key=int))})."
+            )
+
+    version_id = str(selected.version)
+    client.set_registered_model_alias(model_name, str(alias), version_id)
+    return {
+        "model_name": model_name,
+        "version": version_id,
+        "alias": str(alias),
+        "run_id": selected.run_id,
+    }
+
+
+def load_registered_model(
+    product_id: str,
+    *,
+    alias: str = DEFAULT_MODEL_ALIAS,
+    prefix: str = DEFAULT_MODEL_PREFIX,
+    tracking_uri: str | None = None,
+):
+    """Charge le modèle pyfunc enregistré via un alias (ou une version)."""
+    if not alias:
+        raise ValueError("L'alias de chargement ne peut pas être vide.")
+    mlflow = _mlflow()
+    mlflow.set_tracking_uri(_tracking_uri(tracking_uri))
+    model_name = registered_model_name(product_id, prefix=prefix)
+    if str(alias).isdigit():
+        uri = f"models:/{model_name}/{alias}"
+    else:
+        uri = f"models:/{model_name}@{alias}"
+    return mlflow.pyfunc.load_model(uri)
 
 
 @contextmanager
@@ -273,6 +350,14 @@ def log_batch_results(
     if "status" in summary.columns:
         mlflow.log_metric("n_products_ok", float(summary["status"].eq("ok").sum()))
         mlflow.log_metric("n_products_error", float(summary["status"].ne("ok").sum()))
+    for key in ("test_mae", "test_rmse", "test_mape", "test_wape"):
+        if key in summary.columns:
+            values = pd.to_numeric(summary[key], errors="coerce").replace(
+                [float("inf"), float("-inf")], float("nan")
+            )
+            mean = values.mean(skipna=True)
+            if pd.notna(mean):
+                mlflow.log_metric(f"mean_{key}", float(mean))
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp = Path(tmp_dir)

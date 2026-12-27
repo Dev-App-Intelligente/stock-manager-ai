@@ -1,0 +1,8 @@
+**
+!forecasting
+!forecasting/**
+!scripts
+!scripts/**
+!params.yaml
+!dvc.yaml
+!requirements-forecasting.txt
