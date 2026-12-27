@@ -3,26 +3,2608 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stock Manager AI — Présentation</title>
+  <meta name="description" content="Stock Manager AI — présentation de l'équipe : 5 modules, une plateforme de gestion des stocks augmentée par la prévision et le MLOps.">
+  <title>Stock Manager AI — Présentation de l'équipe</title>
   <style>
+    :root {
+      --bg: #0f172a;
+      --bg-deep: #020617;
+      --panel: rgba(30, 41, 59, .72);
+      --panel-soft: rgba(15, 23, 42, .58);
+      --border: rgba(148, 163, 184, .17);
+      --border-strong: rgba(148, 163, 184, .32);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #22d3ee;
+      --sky: #38bdf8;
+      --emerald: #34d399;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --orange: #f97316;
+      --accent: #22d3ee;
+      --radius: 16px;
+      --topbar: 58px;
+      --bottombar: 64px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
       margin: 0;
-      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(900px 520px at 8% -8%, rgba(34, 211, 238, .13), transparent 62%),
+        radial-gradient(820px 520px at 96% 4%, rgba(167, 139, 250, .14), transparent 62%),
+        radial-gradient(760px 520px at 52% 112%, rgba(52, 211, 153, .09), transparent 62%),
+        #0f172a;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, .045) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, .78), transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, .78), transparent 80%);
+    }
+    a { color: inherit; }
+    button { font-family: inherit; }
+
+    /* ---------- Chrome ---------- */
+    .progress-track {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: rgba(148, 163, 184, .12);
+      z-index: 60;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--emerald), var(--cyan), var(--violet));
+      border-radius: 0 3px 3px 0;
+      transition: width .35s ease;
+      box-shadow: 0 0 14px rgba(34, 211, 238, .55);
+    }
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--topbar);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 0 clamp(18px, 3.6vw, 56px);
+      background: linear-gradient(180deg, rgba(15, 23, 42, .96) 0%, rgba(15, 23, 42, .78) 72%, rgba(15, 23, 42, 0) 100%);
+      backdrop-filter: blur(8px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      letter-spacing: -.01em;
+      color: #f1f5f9;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 28px; height: 28px;
+      border-radius: 9px;
       display: grid;
       place-items: center;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      color: #06121f;
+      background: linear-gradient(135deg, var(--emerald), var(--cyan) 55%, var(--violet));
+      box-shadow: 0 0 22px rgba(34, 211, 238, .35);
     }
-    main { max-width: 640px; padding: 2rem; text-align: center; }
-    h1 { margin: 0 0 1rem; font-size: 2rem; }
-    p { margin: 0; color: #94a3b8; line-height: 1.6; }
+    .brand b { color: var(--cyan); font-weight: 800; }
+    .section-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(148, 163, 184, .2);
+      background: rgba(30, 41, 59, .58);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      max-width: 46vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .section-chip::before {
+      content: "";
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--chip-color, var(--cyan));
+      box-shadow: 0 0 10px var(--chip-color, var(--cyan));
+      flex: 0 0 auto;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .counter {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .04em;
+      white-space: nowrap;
+    }
+    .counter b { color: #f8fafc; font-weight: 800; }
+    .icon-btn, .nav-btn {
+      border: 1px solid rgba(148, 163, 184, .22);
+      background: rgba(30, 41, 59, .66);
+      color: #e2e8f0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color .2s ease, background .2s ease, transform .2s ease, opacity .2s ease;
+    }
+    .icon-btn {
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+    .icon-btn:hover, .nav-btn:hover:not(:disabled) {
+      border-color: rgba(34, 211, 238, .6);
+      background: rgba(34, 211, 238, .1);
+    }
+    .icon-btn:focus-visible, .nav-btn:focus-visible, .ov-card:focus-visible, .dot:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+    .bottom-nav {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      height: var(--bottombar);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 0 clamp(18px, 3.6vw, 56px);
+      background: linear-gradient(0deg, rgba(15, 23, 42, .97) 0%, rgba(15, 23, 42, .68) 70%, rgba(15, 23, 42, 0) 100%);
+      backdrop-filter: blur(8px);
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .nav-btn:disabled { opacity: .32; cursor: default; }
+    .nav-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .dots { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+    .dot {
+      width: 6px; height: 6px;
+      padding: 0;
+      border: 0;
+      border-radius: 99px;
+      background: #334155;
+      cursor: pointer;
+      transition: width .25s ease, background .25s ease;
+    }
+    .dot:hover { background: #64748b; }
+    .dot.active { width: 20px; background: var(--cyan); box-shadow: 0 0 10px rgba(34, 211, 238, .5); }
+    .nav-hint { font-size: 10.5px; color: var(--dim); letter-spacing: .03em; white-space: nowrap; }
+
+    /* ---------- Slides ---------- */
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: calc(var(--topbar) + 18px) clamp(20px, 4vw, 64px) calc(var(--bottombar) + 14px);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overflow-x: hidden;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(16px);
+      transition: opacity .42s ease, transform .42s ease, visibility .42s;
+      font-size: clamp(12.5px, .95vw, 15px);
+      scrollbar-width: thin;
+      scrollbar-color: #334155 transparent;
+    }
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      z-index: 2;
+    }
+    .slide-inner {
+      width: 100%;
+      max-width: 1280px;
+      margin-top: auto;
+      margin-bottom: auto;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.6vh, 18px);
+    }
+    .reveal {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity .5s ease, transform .5s ease;
+      transition-delay: var(--d, 0s);
+    }
+    .slide.active .reveal { opacity: 1; transform: none; }
+
+    .section-head { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(10px, .78vw, 12px);
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 800;
+    }
+    .kicker::before {
+      content: "";
+      width: 22px; height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+    }
+    h2.title {
+      margin: 0;
+      font-size: clamp(1.5rem, 2.9vw, 2.5rem);
+      line-height: 1.06;
+      letter-spacing: -.028em;
+      font-weight: 800;
+      background: linear-gradient(100deg, #f8fafc 18%, #cbd5e1 68%, var(--accent));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(.82rem, 1.02vw, .98rem);
+      line-height: 1.45;
+      max-width: 980px;
+    }
+    .head-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .member-chip {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 8px 14px 8px 9px;
+      border-radius: 15px;
+      border: 1px solid rgba(148, 163, 184, .2);
+      background: rgba(30, 41, 59, .62);
+      box-shadow: 0 10px 26px rgba(2, 6, 23, .25);
+      flex: 0 0 auto;
+    }
+    .member-chip strong { display: block; font-size: .9em; color: #f8fafc; line-height: 1.2; }
+    .member-chip > span:not(.avatar) { display: block; }
+    .member-chip > span:not(.avatar) > span { display: block; font-size: .76em; color: var(--muted); margin-top: 2px; }
+    .avatar {
+      width: 42px; height: 42px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: .02em;
+      color: #07121f;
+      background: linear-gradient(135deg, var(--c, var(--accent)), rgba(255, 255, 255, .72));
+      box-shadow: 0 0 22px color-mix(in srgb, var(--c, var(--accent)) 40%, transparent);
+      flex: 0 0 auto;
+    }
+    .avatar.sm { width: 32px; height: 32px; border-radius: 10px; font-size: 10.5px; }
+
+    /* ---------- Layout & cards ---------- */
+    .grid { display: grid; gap: clamp(10px, 1.15vw, 16px); }
+    .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .split { display: grid; grid-template-columns: 1.04fr .96fr; gap: clamp(14px, 1.8vw, 24px); align-items: start; }
+    .split-60 { grid-template-columns: 1.35fr .65fr; }
+    .split-40 { grid-template-columns: .82fr 1.18fr; }
+    .stack { display: flex; flex-direction: column; gap: clamp(10px, 1.15vw, 14px); min-width: 0; }
+    .card {
+      position: relative;
+      min-width: 0;
+      padding: clamp(12px, 1.35vw, 19px);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(160deg, rgba(30, 41, 59, .76), rgba(15, 23, 42, .62));
+      box-shadow: 0 14px 34px rgba(2, 6, 23, .28);
+      overflow: hidden;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .15), transparent);
+      pointer-events: none;
+    }
+    .card.accent { border-left: 3px solid var(--accent); }
+    .card h3 {
+      margin: 0 0 7px;
+      font-size: clamp(.9rem, 1.12vw, 1.08rem);
+      line-height: 1.25;
+      letter-spacing: -.01em;
+      color: #f1f5f9;
+    }
+    .card p { margin: 0; color: var(--muted); line-height: 1.45; font-size: .9em; }
+    .card p + p { margin-top: 6px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .card-head h3 { margin: 0; }
+    .small { font-size: .84em; color: var(--muted); line-height: 1.45; }
+    .tiny { font-size: .76em; color: var(--dim); line-height: 1.4; }
+    .accent-text { color: var(--accent); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .84em; }
+    .nowrap { white-space: nowrap; }
+
+    ul.clean { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+    ul.clean li {
+      position: relative;
+      padding-left: 17px;
+      color: #cbd5e1;
+      line-height: 1.4;
+      font-size: .92em;
+    }
+    ul.clean li::before {
+      content: "";
+      position: absolute;
+      left: 0; top: .52em;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 9px var(--accent);
+    }
+    ul.clean li b { color: #f8fafc; font-weight: 700; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: .74em;
+      font-weight: 650;
+      line-height: 1.35;
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, .1);
+      border: 1px solid rgba(148, 163, 184, .18);
+      white-space: nowrap;
+    }
+    .chip.cyan { color: #a5f3fc; background: rgba(34, 211, 238, .1); border-color: rgba(34, 211, 238, .28); }
+    .chip.emerald { color: #a7f3d0; background: rgba(52, 211, 153, .1); border-color: rgba(52, 211, 153, .28); }
+    .chip.violet { color: #ddd6fe; background: rgba(167, 139, 250, .12); border-color: rgba(167, 139, 250, .3); }
+    .chip.amber { color: #fde68a; background: rgba(251, 191, 36, .1); border-color: rgba(251, 191, 36, .28); }
+    .chip.rose { color: #fecdd3; background: rgba(251, 113, 133, .1); border-color: rgba(251, 113, 133, .28); }
+    .chip.sky { color: #bae6fd; background: rgba(56, 189, 248, .1); border-color: rgba(56, 189, 248, .28); }
+
+    .kpi-card { display: flex; flex-direction: column; gap: 4px; }
+    .kpi {
+      font-size: clamp(1.45rem, 2.55vw, 2.2rem);
+      font-weight: 800;
+      letter-spacing: -.03em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(120deg, #f8fafc, var(--accent));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .kpi-label { font-size: .78em; color: var(--muted); line-height: 1.35; }
+    .kpi-card .tiny { margin-top: 1px; }
+
+    .formula {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .8em;
+      line-height: 1.55;
+      color: #e2e8f0;
+      background: rgba(2, 6, 23, .52);
+      border: 1px solid rgba(148, 163, 184, .16);
+      border-radius: 11px;
+      padding: 8px 11px;
+      overflow-x: auto;
+    }
+    .formula b { color: var(--accent); }
+    .note {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(34, 211, 238, .07);
+      border: 1px solid rgba(34, 211, 238, .22);
+      color: #cbd5e1;
+      font-size: .86em;
+      line-height: 1.45;
+    }
+    .note::before { content: "◆"; color: var(--cyan); font-size: .85em; margin-top: .1em; flex: 0 0 auto; }
+    .note b { color: #f8fafc; }
+
+    /* ---------- Diagrams ---------- */
+    .diagram-wrap { padding: clamp(8px, 1vw, 14px); }
+    .diagram { width: 100%; height: auto; display: block; overflow: visible; }
+    .diagram text { font-family: inherit; }
+    .sv-t { font-size: 13px; fill: #e2e8f0; }
+    .sv-b { font-weight: 700; }
+    .sv-s { font-size: 11px; fill: #94a3b8; }
+    .sv-xs { font-size: 10px; fill: #64748b; }
+    .sv-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; fill: #a5f3fc; }
+
+    /* ---------- Cover ---------- */
+    .cover-inner { max-width: 1180px; gap: clamp(10px, 1.6vh, 16px); position: relative; z-index: 1; }
+    .cover-art {
+      position: absolute;
+      right: 1vw; top: 50%;
+      transform: translateY(-50%);
+      width: min(46vw, 640px);
+      height: auto;
+      opacity: .72;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .cover h1 {
+      margin: 0;
+      font-size: clamp(2.7rem, 6.8vw, 5.9rem);
+      line-height: .98;
+      letter-spacing: -.045em;
+      font-weight: 850;
+      color: #f8fafc;
+    }
+    .cover h1 span {
+      background: linear-gradient(120deg, var(--emerald), var(--cyan) 45%, var(--violet));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .cover-sub {
+      margin: 0;
+      font-size: clamp(1.05rem, 1.85vw, 1.6rem);
+      font-weight: 650;
+      color: #cbd5e1;
+      letter-spacing: -.01em;
+    }
+    .cover-tag {
+      margin: 0;
+      max-width: 760px;
+      font-size: clamp(.9rem, 1.12vw, 1.08rem);
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .cover-tag b { color: #e2e8f0; }
+    .team-row { display: flex; flex-wrap: wrap; gap: 9px; }
+    .team-pill {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 12px 7px 8px;
+      border-radius: 13px;
+      border: 1px solid rgba(148, 163, 184, .18);
+      background: rgba(30, 41, 59, .62);
+      backdrop-filter: blur(6px);
+    }
+    .team-pill b { display: block; font-size: .82em; color: #f1f5f9; line-height: 1.2; }
+    .team-pill small { display: block; font-size: .7em; color: var(--muted); margin-top: 2px; }
+    .cover-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+    .url-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 99px;
+      border: 1px solid rgba(148, 163, 184, .2);
+      background: rgba(2, 6, 23, .42);
+      color: #cbd5e1;
+      font-size: .76em;
+      text-decoration: none;
+      transition: border-color .2s ease, color .2s ease;
+    }
+    .url-pill:hover { border-color: rgba(34, 211, 238, .55); color: #f8fafc; }
+    .url-pill .dot { width: 7px; height: 7px; flex: 0 0 auto; }
+    .nav-hint { font-size: .72em; color: var(--dim); margin-left: 4px; }
+
+    /* ---------- Slide-specific ---------- */
+    .members { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .member-card { display: flex; flex-direction: column; gap: 7px; }
+    .member-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .module-tag {
+      font-size: .7em;
+      font-weight: 800;
+      letter-spacing: .12em;
+      color: var(--accent);
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+    .member-card h3 { margin: 2px 0 0; font-size: clamp(.92rem, 1.05vw, 1.05rem); }
+    .role { font-size: .78em; color: var(--accent); font-weight: 700; letter-spacing: .02em; }
+    .member-card p { font-size: .82em; }
+    .agenda { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; padding: 9px 13px; border-radius: 13px; border: 1px solid var(--border); background: rgba(2, 6, 23, .32); }
+    .agenda-label { font-size: .72em; text-transform: uppercase; letter-spacing: .14em; color: var(--dim); font-weight: 700; margin-right: 4px; }
+    .agenda-item { font-size: .78em; color: #cbd5e1; white-space: nowrap; }
+    .agenda-item b { color: var(--cyan); font-weight: 800; margin-right: 3px; }
+
+    .pain-card { display: flex; flex-direction: column; gap: 5px; }
+    .pain-card .icon {
+      width: 30px; height: 30px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+      margin-bottom: 2px;
+    }
+    .answer-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .answer-row { display: flex; align-items: flex-start; gap: 9px; font-size: .88em; line-height: 1.4; color: #cbd5e1; }
+    .answer-row .mtag {
+      flex: 0 0 auto;
+      font-size: .72em;
+      font-weight: 800;
+      letter-spacing: .06em;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #07121f;
+      background: var(--mc, var(--cyan));
+      margin-top: 1px;
+    }
+    .answer-row b { color: #f8fafc; }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .mini-kpi { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(2, 6, 23, .34); display: flex; flex-direction: column; gap: 3px; }
+    .mini-kpi b { font-size: clamp(1rem, 1.45vw, 1.28rem); font-weight: 800; color: #f8fafc; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .mini-kpi span { font-size: .74em; color: var(--muted); line-height: 1.3; }
+
+    .bar-stack { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: #1e293b; margin: 8px 0 9px; }
+    .bar-stack i { display: block; height: 100%; }
+    .bar-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    .bar-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: .76em; color: var(--muted); }
+    .bar-legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+
+    .pipeline-steps { display: flex; flex-direction: column; gap: 6px; }
+    .pstep { display: flex; align-items: flex-start; gap: 9px; padding: 6px 9px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, .12); background: rgba(2, 6, 23, .28); }
+    .pstep .num {
+      flex: 0 0 auto;
+      width: 22px; height: 22px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: .72em;
+      font-weight: 800;
+      color: #07121f;
+      background: var(--accent);
+    }
+    .pstep b { display: block; font-size: .84em; color: #f1f5f9; line-height: 1.3; }
+    .pstep span { display: block; font-size: .76em; color: var(--muted); line-height: 1.35; margin-top: 1px; }
+
+    .chevrons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chev {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .7em;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+      background: color-mix(in srgb, var(--accent) 9%, transparent);
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    .chev-arrow { color: var(--dim); font-size: .8em; }
+
+    .file-card { display: flex; flex-direction: column; gap: 8px; }
+    .file-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78em; color: var(--accent); background: rgba(2, 6, 23, .42); border: 1px solid rgba(148, 163, 184, .14); border-radius: 8px; padding: 6px 8px; word-break: break-word; }
+    .contract-flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 8px; align-items: center; }
+    .contract-node { padding: 9px 11px; border-radius: 11px; border: 1px solid var(--border); background: rgba(2, 6, 23, .3); font-size: .8em; line-height: 1.35; color: #cbd5e1; }
+    .contract-node b { display: block; color: #f1f5f9; font-size: .95em; margin-bottom: 2px; }
+    .flow-arrow { color: var(--accent); font-weight: 800; font-size: 1.1em; }
+
+    .endpoint-table { width: 100%; border-collapse: collapse; font-size: .78em; }
+    .endpoint-table td { padding: 4px 5px; border-bottom: 1px solid rgba(148, 163, 184, .1); vertical-align: middle; }
+    .endpoint-table tr:last-child td { border-bottom: 0; }
+    .endpoint-table code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; font-size: .95em; }
+    .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; font-weight: 800; padding: 1px 5px; border-radius: 5px; white-space: nowrap; }
+    .m.get { color: #a5f3fc; background: rgba(34, 211, 238, .12); }
+    .m.post { color: #a7f3d0; background: rgba(52, 211, 153, .12); }
+    .m.put, .m.patch { color: #fde68a; background: rgba(251, 191, 36, .12); }
+
+    .donut-wrap { display: flex; align-items: center; gap: 14px; }
+    .donut {
+      width: 92px; height: 92px;
+      border-radius: 50%;
+      background: conic-gradient(var(--rose) 0 12.19%, var(--amber) 12.19% 22.68%, var(--sky) 22.68% 100%);
+      position: relative;
+      flex: 0 0 auto;
+      box-shadow: 0 0 28px rgba(56, 189, 248, .14);
+    }
+    .donut::after {
+      content: "4 210";
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      background: #111c33;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -.02em;
+    }
+    .donut-legend { display: flex; flex-direction: column; gap: 5px; font-size: .78em; color: var(--muted); }
+    .donut-legend span { display: flex; align-items: center; gap: 6px; }
+    .donut-legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+    .donut-legend b { color: #e2e8f0; font-weight: 700; margin-left: auto; }
+
+    .page-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; }
+    .page-card .ptop { display: flex; align-items: center; gap: 7px; }
+    .page-num {
+      width: 20px; height: 20px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: .68em;
+      font-weight: 800;
+      color: #07121f;
+      background: var(--accent);
+      flex: 0 0 auto;
+    }
+    .page-card h4 { margin: 0; font-size: .84em; color: #f1f5f9; font-weight: 700; line-height: 1.25; }
+    .page-card p { font-size: .73em; line-height: 1.35; margin: 0; color: var(--muted); }
+
+    table.matrix { width: 100%; border-collapse: collapse; font-size: .78em; }
+    table.matrix th { text-align: left; color: var(--muted); font-weight: 700; font-size: .84em; text-transform: uppercase; letter-spacing: .08em; padding: 5px 6px; border-bottom: 1px solid rgba(148, 163, 184, .22); white-space: nowrap; }
+    table.matrix td { padding: 5px 6px; border-bottom: 1px solid rgba(148, 163, 184, .1); vertical-align: top; color: #cbd5e1; line-height: 1.35; }
+    table.matrix tr:last-child td { border-bottom: 0; }
+    .yes { color: var(--emerald); font-weight: 800; }
+    .no { color: var(--dim); }
+    .role-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(148, 163, 184, .1); font-size: .82em; line-height: 1.35; }
+    .role-row:last-child { border-bottom: 0; }
+    .role-row code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--accent); font-size: .92em; flex: 0 0 auto; min-width: 128px; }
+    .role-row span { color: var(--muted); }
+
+    .pillar { display: flex; flex-direction: column; gap: 8px; }
+    .pillar-icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent); }
+    .pillar h3 { margin: 0; }
+    .pillar ul.clean { gap: 5px; }
+    .pillar ul.clean li { font-size: .84em; }
+
+    .demo-card { display: flex; flex-direction: column; gap: 9px; }
+    .demo-url { display: inline-flex; align-items: center; gap: 7px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8em; color: #f8fafc; text-decoration: none; padding: 7px 10px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    .demo-url:hover { border-color: var(--accent); }
+    .demo-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; counter-reset: demo; }
+    .demo-steps li { position: relative; padding-left: 24px; font-size: .8em; line-height: 1.35; color: #cbd5e1; counter-increment: demo; }
+    .demo-steps li::before { content: counter(demo); position: absolute; left: 0; top: 0; width: 17px; height: 17px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: .78em; font-weight: 800; display: grid; place-items: center; }
+    .demo-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .demo-slot { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(2, 6, 23, .3); font-size: .78em; color: var(--muted); line-height: 1.35; }
+    .demo-slot b { display: block; color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .95em; margin-bottom: 2px; }
+
+    .roadmap { display: flex; flex-direction: column; gap: 0; }
+    .road-item { position: relative; padding: 0 0 12px 26px; border-left: 1px solid rgba(148, 163, 184, .2); margin-left: 6px; }
+    .road-item:last-child { padding-bottom: 0; border-left-color: transparent; }
+    .road-item::before { content: ""; position: absolute; left: -5px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .road-item b { display: block; font-size: .86em; color: #f1f5f9; line-height: 1.3; margin-bottom: 2px; }
+    .road-item span { display: block; font-size: .78em; color: var(--muted); line-height: 1.4; }
+
+    .closing-panel { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; align-items: center; }
+    .closing-panel h3 { font-size: clamp(1.2rem, 2vw, 1.65rem); margin-bottom: 6px; }
+    .thanks { font-size: clamp(1.8rem, 3.8vw, 3.2rem); font-weight: 850; letter-spacing: -.035em; line-height: 1; margin: 0 0 8px; background: linear-gradient(100deg, #f8fafc, var(--cyan) 55%, var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+    /* ---------- Overview ---------- */
+    .overview {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      padding: 74px clamp(20px, 5vw, 64px) 40px;
+      overflow-y: auto;
+      background: rgba(2, 6, 23, .86);
+      backdrop-filter: blur(14px);
+    }
+    .overview.open { display: block; }
+    .overview-head { max-width: 1200px; margin: 0 auto 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .overview-head h2 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.6rem); letter-spacing: -.02em; }
+    .overview-head p { margin: 4px 0 0; color: var(--muted); font-size: .82rem; }
+    .overview-grid { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .ov-card {
+      text-align: left;
+      color: inherit;
+      cursor: pointer;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, .17);
+      background: rgba(30, 41, 59, .68);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color .2s ease, transform .2s ease, background .2s ease;
+    }
+    .ov-card:hover { border-color: var(--accent); background: rgba(30, 41, 59, .95); transform: translateY(-2px); }
+    .ov-card.current { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+    .ov-num { font-size: 10px; letter-spacing: .13em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+    .ov-title { font-size: 12.5px; font-weight: 650; line-height: 1.3; color: #e2e8f0; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1050px) {
+      .g5, .members { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split, .split-60, .split-40 { grid-template-columns: 1fr; }
+      .closing-panel { grid-template-columns: 1fr; }
+      .nav-hint { display: none; }
+    }
+    @media (max-width: 720px) {
+      .g3, .g5, .members, .kpi-strip, .demo-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .g2 { grid-template-columns: 1fr; }
+      .section-chip { display: none; }
+      .dots { display: none; }
+      .cover-art { opacity: .35; width: 80vw; }
+      .contract-flow { grid-template-columns: 1fr; }
+      .flow-arrow { display: none; }
+      .topbar { padding: 0 14px; }
+      .bottom-nav { padding: 0 14px; }
+      .slide { padding-left: 16px; padding-right: 16px; }
+    }
+    @media (max-height: 790px) and (min-width: 900px) {
+      :root { --topbar: 50px; --bottombar: 56px; }
+      .slide { padding-top: calc(var(--topbar) + 12px); padding-bottom: calc(var(--bottombar) + 10px); }
+      .slide-inner { gap: 10px; }
+      .card { padding: 11px 14px; }
+      h2.title { font-size: clamp(1.35rem, 2.45vw, 2.05rem); }
+      .kpi { font-size: clamp(1.25rem, 2.1vw, 1.8rem); }
+      .avatar { width: 36px; height: 36px; border-radius: 11px; }
+    }
+
+    /* ---------- Print ---------- */
+    @media print {
+      @page { size: landscape; margin: 0; }
+      html, body { height: auto; overflow: visible; background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .topbar, .bottom-nav, .progress-track, .overview { display: none !important; }
+      .slide {
+        position: relative !important;
+        inset: auto !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        display: flex !important;
+        min-height: 100vh;
+        page-break-after: always;
+        break-after: page;
+        overflow: visible !important;
+        padding: 24px 36px !important;
+      }
+      .slide:last-child { page-break-after: auto; break-after: auto; }
+      .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Stock Manager AI</h1>
-    <p>Présentation à venir.</p>
-  </main>
+
+<!-- Shared SVG markers -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="arr-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22d3ee"/></marker>
+    <marker id="arr-sky" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#38bdf8"/></marker>
+    <marker id="arr-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#34d399"/></marker>
+    <marker id="arr-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a78bfa"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#fbbf24"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#fb7185"/></marker>
+  </defs>
+</svg>
+
+<div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">SM</span>
+    <span>Stock Manager <b>AI</b></span>
+  </div>
+  <div class="section-chip" id="sectionLabel">Ouverture</div>
+  <div class="topbar-right">
+    <span class="counter"><b id="cur">01</b> / <span id="total">22</span></span>
+    <button class="icon-btn" id="overviewBtn" type="button" title="Ouvrir le plan (O)">Plan · O</button>
+    <button class="icon-btn" id="fsBtn" type="button" title="Plein écran (F)">⛶</button>
+  </div>
+</header>
+
+<main id="deck">
+
+  <!-- 01 — COUVERTURE -->
+  <section class="slide cover active" id="slide-1" data-title="Stock Manager AI — Couverture" data-section="Ouverture" style="--accent:#22d3ee">
+    <svg class="cover-art" viewBox="0 0 640 520" aria-hidden="true">
+      <defs>
+        <linearGradient id="coverArea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#22d3ee" stop-opacity=".30"/>
+          <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="coverLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#34d399"/>
+          <stop offset=".5" stop-color="#22d3ee"/>
+          <stop offset="1" stop-color="#a78bfa"/>
+        </linearGradient>
+      </defs>
+      <g opacity=".9">
+        <path d="M20 420 C 120 380, 160 410, 240 340 S 360 280, 430 230 S 540 150, 620 80 L 620 500 L 20 500 Z" fill="url(#coverArea)"/>
+        <path d="M20 420 C 120 380, 160 410, 240 340 S 360 280, 430 230 S 540 150, 620 80" fill="none" stroke="url(#coverLine)" stroke-width="3" stroke-linecap="round"/>
+        <g stroke="rgba(148,163,184,.22)" stroke-width="1">
+          <line x1="20" y1="470" x2="620" y2="470"/>
+          <line x1="20" y1="410" x2="620" y2="410"/>
+          <line x1="20" y1="350" x2="620" y2="350"/>
+          <line x1="20" y1="290" x2="620" y2="290"/>
+          <line x1="20" y1="230" x2="620" y2="230"/>
+          <line x1="20" y1="170" x2="620" y2="170"/>
+          <line x1="20" y1="110" x2="620" y2="110"/>
+        </g>
+        <circle cx="240" cy="340" r="6" fill="#0f172a" stroke="#34d399" stroke-width="2.5"/>
+        <circle cx="430" cy="230" r="6" fill="#0f172a" stroke="#22d3ee" stroke-width="2.5"/>
+        <circle cx="540" cy="150" r="6" fill="#0f172a" stroke="#a78bfa" stroke-width="2.5"/>
+        <circle cx="620" cy="80" r="7" fill="#a78bfa"/>
+        <circle cx="90" cy="96" r="3" fill="#22d3ee" opacity=".8"/>
+        <circle cx="160" cy="62" r="2" fill="#a78bfa" opacity=".8"/>
+        <circle cx="310" cy="120" r="2.5" fill="#34d399" opacity=".8"/>
+        <circle cx="520" cy="310" r="3" fill="#22d3ee" opacity=".7"/>
+        <rect x="390" y="80" width="150" height="46" rx="12" fill="rgba(15,23,42,.72)" stroke="rgba(167,139,250,.4)"/>
+        <text x="406" y="100" font-size="10" fill="#94a3b8" letter-spacing="1.4">PRÉVISION 30 J</text>
+        <text x="406" y="116" font-size="13" font-weight="700" fill="#e2e8f0">55 650 points</text>
+        <rect x="60" y="240" width="150" height="46" rx="12" fill="rgba(15,23,42,.72)" stroke="rgba(52,211,153,.38)"/>
+        <text x="76" y="260" font-size="10" fill="#94a3b8" letter-spacing="1.4">DONNÉES RÉELLES</text>
+        <text x="76" y="276" font-size="13" font-weight="700" fill="#e2e8f0">4 877 produits</text>
+      </g>
+    </svg>
+    <div class="slide-inner cover-inner">
+      <div class="kicker reveal">Projet 09 · Branche testing · Décembre 2026</div>
+      <h1 class="reveal" style="--d:.06s">Stock Manager <span>AI</span></h1>
+      <p class="cover-sub reveal" style="--d:.12s">Assistant intelligent de gestion des stocks</p>
+      <p class="cover-tag reveal" style="--d:.18s">De la donnée brute à la décision de réapprovisionnement — <b>5 modules, une plateforme déployée.</b></p>
+      <div class="team-row reveal" style="--d:.24s">
+        <div class="team-pill" style="--c:#22d3ee"><span class="avatar sm">OR</span><span><b>Oulmidi Rania</b><small>M1 · Inventory Management</small></span></div>
+        <div class="team-pill" style="--c:#34d399"><span class="avatar sm">HA</span><span><b>Hariss Anas</b><small>M2 · Data Engineering</small></span></div>
+        <div class="team-pill" style="--c:#a78bfa"><span class="avatar sm">AM</span><span><b>Alae Moussa Laachiri</b><small>M3 · Demand Forecasting</small></span></div>
+        <div class="team-pill" style="--c:#fbbf24"><span class="avatar sm">NE</span><span><b>Naoufal El Ouahabi</b><small>M4 · Stock Intelligence</small></span></div>
+        <div class="team-pill" style="--c:#fb7185"><span class="avatar sm">TA</span><span><b>Taha</b><small>M5 · Interface &amp; Intégration</small></span></div>
+      </div>
+      <div class="cover-links reveal" style="--d:.3s">
+        <a class="url-pill" href="https://stock.naoufalelouahabi.com" target="_blank" rel="noopener"><span class="dot" style="background:#fb7185"></span>stock.naoufalelouahabi.com</a>
+        <a class="url-pill" href="https://mlflow.naoufalelouahabi.com" target="_blank" rel="noopener"><span class="dot" style="background:#a78bfa"></span>mlflow.naoufalelouahabi.com</a>
+        <a class="url-pill" href="https://presentation.naoufalelouahabi.com" target="_blank" rel="noopener"><span class="dot" style="background:#22d3ee"></span>presentation.naoufalelouahabi.com</a>
+        <span class="nav-hint">← → pour naviguer · O pour le plan</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 — ÉQUIPE & SOMMAIRE -->
+  <section class="slide" id="slide-2" data-title="Cinq modules, une seule plateforme" data-section="Sommaire &amp; équipe" style="--accent:#38bdf8">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Sommaire &amp; équipe</div>
+        <h2 class="title">Cinq modules, une seule plateforme</h2>
+        <p class="subtitle">Chaque membre présente son périmètre, ses choix techniques et sa contribution à la chaîne complète — de la donnée brute jusqu'à la décision dans l'interface.</p>
+      </div>
+      <div class="grid members">
+        <article class="card member-card reveal" style="--accent:#22d3ee; --d:.04s">
+          <div class="member-top"><span class="avatar" style="--c:#22d3ee">OR</span><span class="module-tag">M1</span></div>
+          <h3>Oulmidi Rania</h3>
+          <div class="role">Inventory Management</div>
+          <p>PostgreSQL, API FastAPI, import massif, auth &amp; rôles, pipeline DVC.</p>
+          <div class="chips"><span class="chip cyan">FastAPI</span><span class="chip cyan">PostgreSQL</span></div>
+        </article>
+        <article class="card member-card reveal" style="--accent:#34d399; --d:.09s">
+          <div class="member-top"><span class="avatar" style="--c:#34d399">HA</span><span class="module-tag">M2</span></div>
+          <h3>Hariss Anas</h3>
+          <div class="role">Data Engineering</div>
+          <p>Ingestion, nettoyage, agrégation, simulation, features et contrat de données.</p>
+          <div class="chips"><span class="chip emerald">Pandas</span><span class="chip emerald">Data contract</span></div>
+        </article>
+        <article class="card member-card reveal" style="--accent:#a78bfa; --d:.14s">
+          <div class="member-top"><span class="avatar" style="--c:#a78bfa">AM</span><span class="module-tag">M3</span></div>
+          <h3>Alae Moussa Laachiri</h3>
+          <div class="role">Demand Forecasting</div>
+          <p>9 modèles, walk-forward, intervalles de confiance, MLflow &amp; Model Registry.</p>
+          <div class="chips"><span class="chip violet">MLflow</span><span class="chip violet">Time series</span></div>
+        </article>
+        <article class="card member-card reveal" style="--accent:#fbbf24; --d:.19s">
+          <div class="member-top"><span class="avatar" style="--c:#fbbf24">NE</span><span class="module-tag">M4</span></div>
+          <h3>Naoufal El Ouahabi</h3>
+          <div class="role">Stock Intelligence</div>
+          <p>Stock de sécurité, point de commande, alertes, recommandations, API M4.</p>
+          <div class="chips"><span class="chip amber">Decision engine</span><span class="chip amber">EOQ</span></div>
+        </article>
+        <article class="card member-card reveal" style="--accent:#fb7185; --d:.24s">
+          <div class="member-top"><span class="avatar" style="--c:#fb7185">TA</span><span class="module-tag">M5</span></div>
+          <h3>Taha</h3>
+          <div class="role">Interface &amp; Intégration</div>
+          <p>Application Streamlit 10 écrans, client API, auth/rôles, Docker et intégration.</p>
+          <div class="chips"><span class="chip rose">Streamlit</span><span class="chip rose">Docker</span></div>
+        </article>
+      </div>
+      <div class="agenda reveal" style="--d:.28s">
+        <span class="agenda-label">Parcours</span>
+        <span class="agenda-item"><b>01</b>Contexte &amp; architecture</span>
+        <span class="agenda-item"><b>02</b>M2 Data</span>
+        <span class="agenda-item"><b>03</b>M1 Inventory</span>
+        <span class="agenda-item"><b>04</b>M3 Forecasting</span>
+        <span class="agenda-item"><b>05</b>M4 Décision</span>
+        <span class="agenda-item"><b>06</b>M5 Interface</span>
+        <span class="agenda-item"><b>07</b>MLOps &amp; CI/CD</span>
+        <span class="agenda-item"><b>08</b>Démo &amp; conclusion</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 — PROBLÈME -->
+  <section class="slide" id="slide-3" data-title="Le problème : décider vite, avec la bonne donnée" data-section="Contexte" style="--accent:#fb7185">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Contexte</div>
+        <h2 class="title">Le problème : décider vite, avec la bonne donnée</h2>
+        <p class="subtitle">Un stock mal piloté coûte cher : ventes perdues, trésorerie immobilisée, décisions tardives et peu traçables.</p>
+      </div>
+      <div class="split">
+        <div class="grid g2">
+          <article class="card pain-card accent reveal" style="--accent:#fb7185; --d:.04s">
+            <div class="icon">!</div>
+            <h3>Ruptures invisibles</h3>
+            <p>177 produits en rupture et 359 en état critique sur le catalogue live — sans alerte consolidée, le risque est détecté trop tard.</p>
+          </article>
+          <article class="card pain-card accent reveal" style="--accent:#fbbf24; --d:.09s">
+            <div class="icon">M</div>
+            <h3>Surstocks &amp; trésorerie</h3>
+            <p>2,01 M MAD de stock immobilisé, couverture moyenne de 300,8 jours : le capital dort pendant que les ruptures s'accumulent.</p>
+          </article>
+          <article class="card pain-card accent reveal" style="--accent:#a78bfa; --d:.14s">
+            <div class="icon">~</div>
+            <h3>Prévisions artisanales</h3>
+            <p>1 855 produits à demande intermittente, forte saisonnalité : une méthode unique ne peut pas convenir à tous les profils.</p>
+          </article>
+          <article class="card pain-card accent reveal" style="--accent:#38bdf8; --d:.19s">
+            <div class="icon">✓</div>
+            <h3>Décisions non tracées</h3>
+            <p>Alertes, seuils et commandes dispersés, non persistés, non auditables : impossible de rejouer ou d'expliquer une décision.</p>
+          </article>
+        </div>
+        <article class="card accent reveal" style="--accent:#22d3ee; --d:.12s">
+          <div class="kicker" style="margin-bottom:6px">Notre réponse</div>
+          <h3 style="font-size:clamp(1.05rem,1.5vw,1.35rem)">Une chaîne complète, de la donnée à la décision</h3>
+          <div class="answer-list">
+            <div class="answer-row"><span class="mtag" style="--mc:#34d399">M2</span><span><b>Données propres et validées</b> — nettoyage, agrégation, features et contrat de données unique.</span></div>
+            <div class="answer-row"><span class="mtag" style="--mc:#22d3ee">M1</span><span><b>Source de vérité PostgreSQL</b> — produits, mouvements, stock, sécurité, API métier.</span></div>
+            <div class="answer-row"><span class="mtag" style="--mc:#a78bfa">M3</span><span><b>Prévision par produit</b> — 9 modèles, sélection automatique, IC 95 %, MLflow.</span></div>
+            <div class="answer-row"><span class="mtag" style="--mc:#fbbf24">M4</span><span><b>Décision explicable</b> — stock de sécurité, point de commande, alertes et recommandations persistées.</span></div>
+            <div class="answer-row"><span class="mtag" style="--mc:#fb7185">M5</span><span><b>Interface unique</b> — 10 écrans Streamlit, rôles, journal, déployée publiquement.</span></div>
+          </div>
+          <div class="chips" style="margin-top:12px">
+            <span class="chip emerald">1 source de vérité</span>
+            <span class="chip cyan">IC 95 % par produit</span>
+            <span class="chip amber">Décisions persistées</span>
+            <span class="chip rose">0 jeu de démonstration</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 — ARCHITECTURE GLOBALE -->
+  <section class="slide" id="slide-4" data-title="Architecture globale de la plateforme" data-section="Architecture" style="--accent:#38bdf8">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Architecture</div>
+        <h2 class="title">Une plateforme, des flux clairement séparés</h2>
+        <p class="subtitle">PostgreSQL est l'unique source de vérité ; M3 trace ses modèles dans MLflow ; M1, M4 et M5 exposent la donnée et la décision via des API et une interface uniques.</p>
+      </div>
+      <article class="card diagram-wrap reveal" style="--d:.08s">
+        <svg viewBox="0 0 1160 400" class="diagram" role="img" aria-label="Architecture globale : edge public, M5 Streamlit, API M1, API M4, MLflow, pipeline M2, PostgreSQL et forecasting M3.">
+          <!-- edge -->
+          <rect x="20" y="10" width="1120" height="40" rx="12" fill="rgba(56,189,248,.08)" stroke="rgba(56,189,248,.35)"/>
+          <text x="580" y="35" text-anchor="middle" class="sv-t" fill="#bae6fd" font-weight="600">Edge public — Cloudflare Tunnel → Traefik → Dokploy · stock.naoufalelouahabi.com · mlflow.naoufalelouahabi.com · presentation.naoufalelouahabi.com</text>
+          <!-- edge arrows -->
+          <line x1="130" y1="50" x2="130" y2="80" stroke="rgba(148,163,184,.55)" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <line x1="425" y1="50" x2="425" y2="80" stroke="rgba(148,163,184,.55)" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <line x1="735" y1="50" x2="735" y2="80" stroke="rgba(148,163,184,.55)" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <line x1="1030" y1="50" x2="1030" y2="80" stroke="rgba(148,163,184,.55)" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <!-- row 1 -->
+          <rect x="20" y="84" width="220" height="78" rx="14" fill="rgba(251,113,133,.08)" stroke="rgba(251,113,133,.45)"/>
+          <text x="36" y="108" class="sv-t sv-b">M5 · Streamlit UI</text>
+          <text x="36" y="127" class="sv-s">10 écrans · port 8501</text>
+          <text x="36" y="144" class="sv-xs">auth · rôles · API client</text>
+
+          <rect x="300" y="84" width="250" height="78" rx="14" fill="rgba(34,211,238,.08)" stroke="rgba(34,211,238,.45)"/>
+          <text x="316" y="108" class="sv-t sv-b">M1 · API FastAPI (:8000)</text>
+          <text x="316" y="127" class="sv-s">produits · mouvements · stock</text>
+          <text x="316" y="144" class="sv-xs">auth · utilisateurs · journal · prévisions</text>
+
+          <rect x="610" y="84" width="250" height="78" rx="14" fill="rgba(251,191,36,.08)" stroke="rgba(251,191,36,.45)"/>
+          <text x="626" y="108" class="sv-t sv-b">M4 · API FastAPI (:8001)</text>
+          <text x="626" y="127" class="sv-s">KPI · alertes · recommandations</text>
+          <text x="626" y="144" class="sv-xs">seuils · export CSV · persistance</text>
+
+          <rect x="920" y="84" width="220" height="78" rx="14" fill="rgba(167,139,250,.08)" stroke="rgba(167,139,250,.45)"/>
+          <text x="936" y="108" class="sv-t sv-b">MLflow 3.19 (:5000)</text>
+          <text x="936" y="127" class="sv-s">runs · artefacts · métriques</text>
+          <text x="936" y="144" class="sv-xs">Model Registry · alias champion</text>
+
+          <!-- row 1 flows -->
+          <line x1="240" y1="123" x2="294" y2="123" stroke="#fb7185" stroke-width="1.8" marker-end="url(#arr-rose)"/>
+          <text x="267" y="115" text-anchor="middle" font-size="9.5" fill="#fda4af">REST</text>
+          <path d="M130 162 V192 H735 V168" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+          <text x="430" y="185" text-anchor="middle" font-size="9.5" fill="#fde68a">REST Bearer — même jeton M1 / M4</text>
+          <line x1="425" y1="162" x2="425" y2="226" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arr-cyan)"/>
+          <text x="435" y="200" font-size="10" fill="#67e8f9">SQL</text>
+          <line x1="735" y1="162" x2="735" y2="226" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+          <text x="745" y="200" font-size="10" fill="#fde68a">lecture / écriture</text>
+
+          <!-- row 2 -->
+          <rect x="20" y="232" width="220" height="96" rx="14" fill="rgba(52,211,153,.08)" stroke="rgba(52,211,153,.45)"/>
+          <text x="36" y="257" class="sv-t sv-b">M2 · Data Engineering</text>
+          <text x="36" y="277" class="sv-s">Online Retail II → CSV contrat</text>
+          <text x="36" y="294" class="sv-xs">nettoyage · features · validation</text>
+          <text x="36" y="312" class="sv-xs">archives ZIP déterministes (DVC)</text>
+
+          <rect x="300" y="232" width="560" height="96" rx="14" fill="rgba(56,189,248,.08)" stroke="rgba(56,189,248,.42)"/>
+          <text x="320" y="258" class="sv-t sv-b" fill="#e0f2fe">PostgreSQL 16 — source unique de vérité</text>
+          <text x="320" y="280" class="sv-s">produits · mouvements · demandes · prévisions · évaluations</text>
+          <text x="320" y="298" class="sv-s">alertes · recommandations · paramètres · journal d'actions</text>
+          <text x="320" y="316" class="sv-xs">4 877 produits · 1 101 311 mouvements · 55 650 prévisions · 3 triggers d'intégrité</text>
+
+          <rect x="920" y="232" width="220" height="96" rx="14" fill="rgba(167,139,250,.08)" stroke="rgba(167,139,250,.45)"/>
+          <text x="936" y="257" class="sv-t sv-b">M3 · Forecasting</text>
+          <text x="936" y="277" class="sv-s">9 modèles · walk-forward 3×30 j</text>
+          <text x="936" y="294" class="sv-xs">sélection auto · IC 95 %</text>
+          <text x="936" y="312" class="sv-xs">champion promu via MLflow</text>
+
+          <!-- row 2 flows -->
+          <line x1="240" y1="280" x2="294" y2="280" stroke="#34d399" stroke-width="1.8" marker-end="url(#arr-emerald)"/>
+          <text x="267" y="272" text-anchor="middle" font-size="9.5" fill="#6ee7b7">import</text>
+          <line x1="920" y1="280" x2="866" y2="280" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arr-violet)"/>
+          <text x="893" y="272" text-anchor="middle" font-size="9.5" fill="#c4b5fd">previsions</text>
+          <line x1="1030" y1="232" x2="1030" y2="168" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arr-violet)"/>
+          <text x="1040" y="200" font-size="10" fill="#c4b5fd">runs · modèles</text>
+
+          <!-- legend -->
+          <g transform="translate(24,366)">
+            <line x1="0" y1="8" x2="20" y2="8" stroke="#fb7185" stroke-width="2"/><text x="28" y="12" class="sv-xs" fill="#cbd5e1">Flux applicatif (REST)</text>
+            <line x1="250" y1="8" x2="270" y2="8" stroke="#34d399" stroke-width="2"/><text x="278" y="12" class="sv-xs" fill="#cbd5e1">Flux données (import / DVC)</text>
+            <line x1="530" y1="8" x2="550" y2="8" stroke="#a78bfa" stroke-width="2"/><text x="558" y="12" class="sv-xs" fill="#cbd5e1">Flux ML / MLOps</text>
+            <line x1="790" y1="8" x2="810" y2="8" stroke="#fbbf24" stroke-width="2"/><text x="818" y="12" class="sv-xs" fill="#cbd5e1">Décision &amp; persistance</text>
+          </g>
+        </svg>
+      </article>
+    </div>
+  </section>
+
+  <!-- 05 — CHIFFRES CLÉS -->
+  <section class="slide" id="slide-5" data-title="La plateforme en chiffres" data-section="Vue d'ensemble" style="--accent:#34d399">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Vue d'ensemble</div>
+        <h2 class="title">La plateforme en chiffres</h2>
+        <p class="subtitle">Données réelles importées, moteur M4 exécuté et services publics vérifiés le 27/12/2026.</p>
+      </div>
+      <div class="grid g4">
+        <article class="card kpi-card accent reveal" style="--accent:#22d3ee; --d:.03s"><span class="kpi">4 877</span><span class="kpi-label">produits au catalogue</span><span class="tiny">catégories, fournisseurs et seuils calculés</span></article>
+        <article class="card kpi-card accent reveal" style="--accent:#38bdf8; --d:.06s"><span class="kpi">1 101 311</span><span class="kpi-label">mouvements de stock</span><span class="tiny">0 écart de stock · 0 stock négatif</span></article>
+        <article class="card kpi-card accent reveal" style="--accent:#a78bfa; --d:.09s"><span class="kpi">1 855</span><span class="kpi-label">produits prévisionnés</span><span class="tiny">9 modèles candidats · 16 230 comparaisons</span></article>
+        <article class="card kpi-card accent reveal" style="--accent:#a78bfa; --d:.12s"><span class="kpi">55 650</span><span class="kpi-label">prévisions livrées à M4</span><span class="tiny">1 855 produits × 30 jours · IC 95 %</span></article>
+        <article class="card kpi-card accent reveal" style="--accent:#fbbf24; --d:.15s"><span class="kpi">4 210</span><span class="kpi-label">alertes actives</span><span class="tiny">513 critiques · 442 avertissements · 3 255 infos</span></article>
+        <article class="card kpi-card accent reveal" style="--accent:#fbbf24; --d:.18s"><span class="kpi">1 278</span><span class="kpi-label">recommandations en attente</span><span class="tiny">≈ 2,25 M MAD de commandes proposées</span></article>
+        <article class="card kpi-card accent reveal" style="--accent:#34d399; --d:.21s"><span class="kpi">249</span><span class="kpi-label">tests automatisés</span><span class="tiny">unitaires + intégration · PostgreSQL réel en CI</span></article>
+        <article class="card kpi-card accent reveal" style="--accent:#fb7185; --d:.24s"><span class="kpi">3</span><span class="kpi-label">domaines publics</span><span class="tiny">app · MLflow · présentation · déploiement continu</span></article>
+      </div>
+      <div class="grid g3">
+        <article class="card reveal" style="--d:.26s">
+          <h3>Stack technique</h3>
+          <div class="chips">
+            <span class="chip cyan">PostgreSQL 16</span><span class="chip cyan">FastAPI</span><span class="chip rose">Streamlit</span>
+            <span class="chip violet">MLflow 3.19</span><span class="chip emerald">Docker Compose</span><span class="chip emerald">GitHub Actions</span>
+            <span class="chip sky">Dokploy</span><span class="chip amber">DVC</span>
+          </div>
+        </article>
+        <article class="card reveal" style="--d:.29s">
+          <h3>Alertes actives — 4 210</h3>
+          <div class="bar-stack" aria-hidden="true">
+            <i style="width:12.19%;background:#fb7185"></i>
+            <i style="width:10.50%;background:#fbbf24"></i>
+            <i style="width:77.31%;background:#38bdf8"></i>
+          </div>
+          <div class="bar-legend">
+            <span><i style="background:#fb7185"></i>Critique 513</span>
+            <span><i style="background:#fbbf24"></i>Avertissement 442</span>
+            <span><i style="background:#38bdf8"></i>Information 3 255</span>
+          </div>
+        </article>
+        <article class="card reveal" style="--d:.32s">
+          <h3>Une seule chaîne, zéro démo</h3>
+          <ul class="clean">
+            <li>Dataset M2 réel importé une seule fois par <span class="mono">importer</span>.</li>
+            <li>M1 et M4 lisent et écrivent la même base PostgreSQL.</li>
+            <li>Champions MLflow rejoués en production et servis par l'API M1.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 — M2 ANAS -->
+  <section class="slide" id="slide-6" data-title="M2 · Data Engineering — de la donnée brute au contrat" data-section="M2 · Data Engineering — Anas" style="--accent:#34d399">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M2 · Data Engineering</div>
+          <h2 class="title">De la donnée brute au contrat de données</h2>
+          <p class="subtitle">Transformer 1,07 million de transactions hétérogènes en jeux de données propres, reproductibles et validés pour M1, M3 et M4.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#34d399">HA</span>
+          <span><strong>Hariss Anas</strong><span>Responsable M2 · Data Engineering</span></span>
+        </div>
+      </div>
+      <div class="split split-40">
+        <div class="stack">
+          <article class="card accent reveal" style="--accent:#34d399; --d:.08s">
+            <h3>Source : Online Retail II (UCI)</h3>
+            <div class="grid g2" style="gap:8px;margin-top:4px">
+              <div class="mini-kpi"><b>1 067 371</b><span>transactions brutes</span></div>
+              <div class="mini-kpi"><b>5 305</b><span>codes produits</span></div>
+              <div class="mini-kpi"><b>43</b><span>pays · 92 % UK</span></div>
+              <div class="mini-kpi"><b>2 ans</b><span>déc. 2009 → déc. 2011</span></div>
+            </div>
+            <p class="tiny" style="margin-top:8px">95 Mo · 8 colonnes · licence CC BY 4.0 · fichier non versionné dans Git.</p>
+          </article>
+          <article class="card reveal" style="--d:.14s">
+            <h3>Qualité détectée &amp; traitée</h3>
+            <div class="chips">
+              <span class="chip rose">34 335 doublons</span>
+              <span class="chip amber">22 950 quantités négatives</span>
+              <span class="chip amber">19 494 annulations</span>
+              <span class="chip rose">4 382 descriptions manquantes</span>
+              <span class="chip amber">6 207 prix ≤ 0</span>
+              <span class="chip cyan">codes non produits exclus</span>
+            </div>
+            <p class="small" style="margin-top:8px">Données simulées clairement identifiées : fournisseurs, catégories, délais, stock initial et réceptions — <b>graine 42</b>.</p>
+          </article>
+        </div>
+        <article class="card accent reveal" style="--accent:#34d399; --d:.1s">
+          <div class="card-head"><h3>Pipeline M2 — 6 étapes reproductibles</h3><span class="chip emerald">run_m2.py</span></div>
+          <svg viewBox="0 0 720 366" class="diagram" role="img" aria-label="Pipeline M2 : ingestion, nettoyage, agrégation, simulation, features et validation.">
+            <g>
+              <rect x="16" y="6" width="688" height="46" rx="12" fill="rgba(30,41,59,.55)" stroke="rgba(148,163,184,.16)"/>
+              <rect x="16" y="6" width="4" height="46" rx="2" fill="#34d399"/>
+              <circle cx="44" cy="29" r="13" fill="rgba(52,211,153,.14)" stroke="rgba(52,211,153,.4)"/>
+              <text x="44" y="33" text-anchor="middle" font-size="12" font-weight="700" fill="#6ee7b7">1</text>
+              <text x="68" y="25" font-size="13" font-weight="700" fill="#e2e8f0">Ingestion</text>
+              <text x="68" y="42" font-size="11" fill="#94a3b8">load_raw() · CSV Online Retail II (95 Mo, 8 colonnes)</text>
+            </g>
+            <line x1="360" y1="53" x2="360" y2="62" stroke="#34d399" stroke-width="1.6" marker-end="url(#arr-emerald)"/>
+            <g>
+              <rect x="16" y="66" width="688" height="46" rx="12" fill="rgba(30,41,59,.55)" stroke="rgba(148,163,184,.16)"/>
+              <rect x="16" y="66" width="4" height="46" rx="2" fill="#34d399"/>
+              <circle cx="44" cy="89" r="13" fill="rgba(52,211,153,.14)" stroke="rgba(52,211,153,.4)"/>
+              <text x="44" y="93" text-anchor="middle" font-size="12" font-weight="700" fill="#6ee7b7">2</text>
+              <text x="68" y="85" font-size="13" font-weight="700" fill="#e2e8f0">Nettoyage</text>
+              <text x="68" y="102" font-size="11" fill="#94a3b8">doublons · annulations · prix ≤ 0 · descriptions · quantités négatives</text>
+            </g>
+            <line x1="360" y1="113" x2="360" y2="122" stroke="#34d399" stroke-width="1.6" marker-end="url(#arr-emerald)"/>
+            <g>
+              <rect x="16" y="126" width="688" height="46" rx="12" fill="rgba(30,41,59,.55)" stroke="rgba(148,163,184,.16)"/>
+              <rect x="16" y="126" width="4" height="46" rx="2" fill="#34d399"/>
+              <circle cx="44" cy="149" r="13" fill="rgba(52,211,153,.14)" stroke="rgba(52,211,153,.4)"/>
+              <text x="44" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#6ee7b7">3</text>
+              <text x="68" y="145" font-size="13" font-weight="700" fill="#e2e8f0">Agrégation</text>
+              <text x="68" y="162" font-size="11" fill="#94a3b8">demande journalière / hebdomadaire / mensuelle · jours sans vente = 0</text>
+            </g>
+            <line x1="360" y1="173" x2="360" y2="182" stroke="#34d399" stroke-width="1.6" marker-end="url(#arr-emerald)"/>
+            <g>
+              <rect x="16" y="186" width="688" height="46" rx="12" fill="rgba(30,41,59,.55)" stroke="rgba(148,163,184,.16)"/>
+              <rect x="16" y="186" width="4" height="46" rx="2" fill="#34d399"/>
+              <circle cx="44" cy="209" r="13" fill="rgba(52,211,153,.14)" stroke="rgba(52,211,153,.4)"/>
+              <text x="44" y="213" text-anchor="middle" font-size="12" font-weight="700" fill="#6ee7b7">4</text>
+              <text x="68" y="205" font-size="13" font-weight="700" fill="#e2e8f0">Simulation</text>
+              <text x="68" y="222" font-size="11" fill="#94a3b8">fournisseurs · catégories · délais · stock initial · réceptions (graine 42)</text>
+            </g>
+            <line x1="360" y1="233" x2="360" y2="242" stroke="#34d399" stroke-width="1.6" marker-end="url(#arr-emerald)"/>
+            <g>
+              <rect x="16" y="246" width="688" height="46" rx="12" fill="rgba(30,41,59,.55)" stroke="rgba(148,163,184,.16)"/>
+              <rect x="16" y="246" width="4" height="46" rx="2" fill="#34d399"/>
+              <circle cx="44" cy="269" r="13" fill="rgba(52,211,153,.14)" stroke="rgba(52,211,153,.4)"/>
+              <text x="44" y="273" text-anchor="middle" font-size="12" font-weight="700" fill="#6ee7b7">5</text>
+              <text x="68" y="265" font-size="13" font-weight="700" fill="#e2e8f0">Features</text>
+              <text x="68" y="282" font-size="11" fill="#94a3b8">1 855 produits ≥ 100 jours de ventes · lags, moyennes mobiles, calendrier</text>
+            </g>
+            <line x1="360" y1="293" x2="360" y2="302" stroke="#34d399" stroke-width="1.6" marker-end="url(#arr-emerald)"/>
+            <g>
+              <rect x="16" y="306" width="688" height="46" rx="12" fill="rgba(30,41,59,.55)" stroke="rgba(148,163,184,.16)"/>
+              <rect x="16" y="306" width="4" height="46" rx="2" fill="#34d399"/>
+              <circle cx="44" cy="329" r="13" fill="rgba(52,211,153,.14)" stroke="rgba(52,211,153,.4)"/>
+              <text x="44" y="333" text-anchor="middle" font-size="12" font-weight="700" fill="#6ee7b7">6</text>
+              <text x="68" y="325" font-size="13" font-weight="700" fill="#e2e8f0">Validation</text>
+              <text x="68" y="342" font-size="11" fill="#94a3b8">contrat de données · 0 référence inconnue · 0 demande négative · rapport d'anomalies</text>
+            </g>
+          </svg>
+        </article>
+      </div>
+      <div class="kpi-strip reveal" style="--d:.2s">
+        <div class="mini-kpi"><b>1 189 624</b><span>observations ML validées</span></div>
+        <div class="mini-kpi"><b>1 855</b><span>produits avec ≥ 100 jours de vente</span></div>
+        <div class="mini-kpi"><b>704 jours</b><span>écrêtés · 647 680 unités retirées</span></div>
+        <div class="mini-kpi"><b>0 / 0</b><span>référence inconnue · demande négative</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 — M2 CONTRAT -->
+  <section class="slide" id="slide-7" data-title="M2 · Un contrat de données clair pour M1, M3 et M4" data-section="M2 · Data Engineering — Anas" style="--accent:#34d399">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M2 · Data Engineering</div>
+          <h2 class="title">Un contrat de données clair pour M1, M3 et M4</h2>
+          <p class="subtitle">Trois familles de fichiers, une référence produit unique, des colonnes normalisées : chaque module consomme la même vérité sans retraitement ambigu.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#34d399">HA</span>
+          <span><strong>Hariss Anas</strong><span>Responsable M2 · Data Engineering</span></span>
+        </div>
+      </div>
+      <div class="grid g3">
+        <article class="card file-card accent reveal" style="--accent:#22d3ee; --d:.08s">
+          <div class="card-head"><h3>Données de stock</h3><span class="chip cyan">M1 · M4</span></div>
+          <div class="file-name">M2_donnees_stock.zip</div>
+          <ul class="clean">
+            <li><b>produits.csv</b> — reference, designation, categorie, id_fournisseur, prix_unitaire, delai_livraison, stock_actuel</li>
+            <li><b>mouvements.csv</b> — reference_produit, type, quantite, date, commentaire</li>
+            <li><b>fournisseurs.csv · categories.csv</b> — référentiels complets</li>
+          </ul>
+          <div class="chips"><span class="chip cyan">4 877 produits</span><span class="chip cyan">1,1 M mouvements</span></div>
+        </article>
+        <article class="card file-card accent reveal" style="--accent:#a78bfa; --d:.13s">
+          <div class="card-head"><h3>Données d'entraînement</h3><span class="chip violet">M3 · M4</span></div>
+          <div class="file-name">M2_donnees_entrainement.zip</div>
+          <ul class="clean">
+            <li><b>training_data.csv</b> — product_id, date, demand (jours à 0 inclus)</li>
+            <li><b>training_data_raw.csv</b> — série brute avant écrêtage</li>
+            <li><b>outliers_report.csv</b> — jours écrêtés, unités retirées</li>
+          </ul>
+          <div class="chips"><span class="chip violet">1 189 624 lignes</span><span class="chip violet">1 855 produits</span></div>
+        </article>
+        <article class="card file-card accent reveal" style="--accent:#34d399; --d:.18s">
+          <div class="card-head"><h3>Features journalières</h3><span class="chip emerald">M3</span></div>
+          <div class="file-name">M2_features.zip</div>
+          <ul class="clean">
+            <li><b>Calendrier</b> — jour_semaine, mois, est_weekend, est_ferie, jours_avant_noel</li>
+            <li><b>Historique</b> — lag_1…lag_28, moy_mobile_7/14/28, ecart_type_28</li>
+            <li><b>Signaux</b> — jours_depuis_derniere_vente, age_produit_jours, jour_aberrant</li>
+          </ul>
+          <div class="chips"><span class="chip emerald">0 fuite</span><span class="chip emerald">J-1 maximum</span></div>
+        </article>
+      </div>
+      <article class="card reveal" style="--d:.22s">
+        <div class="contract-flow">
+          <div class="contract-node"><b>M2 · sorties validées</b>CSV UTF-8 · séparateur « , » · dates ISO · colonnes sans accent</div>
+          <div class="flow-arrow">→</div>
+          <div class="contract-node"><b>M1 &amp; M4 · PostgreSQL</b>produits, mouvements, demande nettoyée, prévisions, alertes, recommandations</div>
+          <div class="flow-arrow">→</div>
+          <div class="contract-node"><b>M3 · Forecasting</b>training_data.csv + features_journalieres.csv → 9 modèles par produit</div>
+        </div>
+        <div class="note" style="margin-top:10px"><span><b>Règle d'or :</b> <span class="mono">produits.reference</span> (ex. <span class="mono">10002</span>) est l'unique référence produit de bout en bout — M2, M3, M4 et M5 transportent la même valeur.</span></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 08 — M1 RANIA -->
+  <section class="slide" id="slide-8" data-title="M1 · Inventory Management — PostgreSQL &amp; API métier" data-section="M1 · Inventory Management — Rania" style="--accent:#22d3ee">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M1 · Inventory Management</div>
+          <h2 class="title">PostgreSQL et API métier : le socle de vérité</h2>
+          <p class="subtitle">Un schéma relationnel complet, des API FastAPI sécurisées et des règles d'intégrité qui rendent le stock fiable à chaque mouvement.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#22d3ee">OR</span>
+          <span><strong>Oulmidi Rania</strong><span>Responsable M1 · Inventory Management</span></span>
+        </div>
+      </div>
+      <div class="split">
+        <article class="card diagram-wrap reveal" style="--d:.08s">
+          <svg viewBox="0 0 680 410" class="diagram" role="img" aria-label="Architecture M1 : clients, API FastAPI, PostgreSQL avec 13 tables réparties en référentiel, flux, décision et sécurité, et triggers d'intégrité.">
+            <rect x="20" y="8" width="640" height="38" rx="12" fill="rgba(56,189,248,.08)" stroke="rgba(56,189,248,.35)"/>
+            <text x="340" y="32" text-anchor="middle" class="sv-t" font-weight="600" fill="#bae6fd">Clients — M5 Streamlit · API M4 · scripts d'import / DVC</text>
+            <line x1="340" y1="46" x2="340" y2="70" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr-sky)"/>
+            <rect x="20" y="74" width="640" height="86" rx="14" fill="rgba(34,211,238,.07)" stroke="rgba(34,211,238,.4)"/>
+            <text x="36" y="98" class="sv-t sv-b">API FastAPI — port 8000 · Swagger /docs</text>
+            <text x="36" y="118" class="sv-s">Routers métier : produits · catégories · fournisseurs · mouvements · stock · auth · utilisateurs · journal</text>
+            <text x="36" y="138" class="sv-s">/api/forecasts/* (M3) · permissions par rôle · validation Pydantic · SQLAlchemy</text>
+            <line x1="340" y1="160" x2="340" y2="188" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arr-cyan)"/>
+            <text x="352" y="180" font-size="10" fill="#67e8f9">SQL / psycopg2</text>
+            <rect x="20" y="192" width="640" height="208" rx="16" fill="rgba(2,6,23,.35)" stroke="rgba(148,163,184,.25)" stroke-dasharray="6 5"/>
+            <text x="36" y="214" class="sv-s" font-weight="600" fill="#cbd5e1">PostgreSQL 16 — 13 tables · 10 index · 3 triggers</text>
+            <!-- groups -->
+            <rect x="36" y="228" width="140" height="76" rx="10" fill="rgba(34,211,238,.06)" stroke="rgba(34,211,238,.25)"/>
+            <text x="46" y="246" font-size="11" font-weight="700" fill="#a5f3fc">Référentiel</text>
+            <text x="46" y="264" font-size="10" fill="#cbd5e1">produits</text>
+            <text x="46" y="279" font-size="10" fill="#cbd5e1">catégories</text>
+            <text x="46" y="294" font-size="10" fill="#cbd5e1">fournisseurs</text>
+            <line x1="176" y1="266" x2="188" y2="266" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <rect x="190" y="228" width="150" height="76" rx="10" fill="rgba(52,211,153,.06)" stroke="rgba(52,211,153,.25)"/>
+            <text x="200" y="246" font-size="11" font-weight="700" fill="#a7f3d0">Flux</text>
+            <text x="200" y="264" font-size="10" fill="#cbd5e1">mouvements</text>
+            <text x="200" y="279" font-size="10" fill="#cbd5e1">demandes_journalieres</text>
+            <text x="200" y="294" font-size="9.5" fill="#cbd5e1">produits_demande_nettoyee</text>
+            <line x1="340" y1="266" x2="352" y2="266" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <rect x="354" y="228" width="176" height="76" rx="10" fill="rgba(251,191,36,.06)" stroke="rgba(251,191,36,.25)"/>
+            <text x="364" y="245" font-size="11" font-weight="700" fill="#fde68a">Décision &amp; M3</text>
+            <text x="364" y="260" font-size="9.8" fill="#cbd5e1">previsions · evaluations_modeles</text>
+            <text x="364" y="273" font-size="9.8" fill="#cbd5e1">alertes · recommandations</text>
+            <text x="364" y="286" font-size="9.8" fill="#cbd5e1">parametres_m4</text>
+            <text x="364" y="299" font-size="9.8" fill="#cbd5e1">journal_actions</text>
+            <line x1="530" y1="266" x2="542" y2="266" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <rect x="544" y="228" width="102" height="76" rx="10" fill="rgba(167,139,250,.06)" stroke="rgba(167,139,250,.25)"/>
+            <text x="554" y="246" font-size="11" font-weight="700" fill="#ddd6fe">Sécurité</text>
+            <text x="554" y="264" font-size="9.5" fill="#cbd5e1">utilisateurs</text>
+            <text x="554" y="279" font-size="9.5" fill="#cbd5e1">journal_actions</text>
+            <text x="554" y="294" font-size="9.5" fill="#cbd5e1">rôles &amp; perms</text>
+            <!-- triggers -->
+            <rect x="36" y="320" width="194" height="58" rx="10" fill="rgba(52,211,153,.06)" stroke="rgba(52,211,153,.22)"/>
+            <text x="48" y="340" font-size="10.5" font-weight="700" fill="#a7f3d0">trg_maj_stock</text>
+            <text x="48" y="357" font-size="9.5" fill="#94a3b8">stock recalculé à chaque mouvement</text>
+            <rect x="244" y="320" width="194" height="58" rx="10" fill="rgba(52,211,153,.06)" stroke="rgba(52,211,153,.22)"/>
+            <text x="256" y="340" font-size="10.5" font-weight="700" fill="#a7f3d0">trg_mouvements_immurables</text>
+            <text x="256" y="357" font-size="9.5" fill="#94a3b8">historique non modifiable</text>
+            <rect x="452" y="320" width="194" height="58" rx="10" fill="rgba(52,211,153,.06)" stroke="rgba(52,211,153,.22)"/>
+            <text x="464" y="340" font-size="10.5" font-weight="700" fill="#a7f3d0">trg_produits_date_modif</text>
+            <text x="464" y="357" font-size="9.5" fill="#94a3b8">traçabilité des mises à jour</text>
+          </svg>
+        </article>
+        <div class="stack">
+          <article class="card accent reveal" style="--accent:#22d3ee; --d:.12s">
+            <h3>Ce que fait M1</h3>
+            <ul class="clean">
+              <li><b>CRUD complet</b> produits, catégories, fournisseurs, mouvements, archivage/restauration.</li>
+              <li><b>Stock automatique</b> via trigger PostgreSQL : entrée, sortie, retour, ajustement.</li>
+              <li><b>Sécurité</b> JWT Bearer, 4 rôles, permissions par endpoint, journal d'actions.</li>
+              <li><b>Import massif</b> par COPY transactionnel depuis M2/M3, contrôles bloquants.</li>
+              <li><b>Routes M3</b> <span class="mono">/api/forecasts/*</span> branchées sur les résultats pré-calculés.</li>
+            </ul>
+          </article>
+          <div class="grid g2 reveal" style="--d:.17s">
+            <div class="card kpi-card"><span class="kpi" style="--accent:#22d3ee">4 877</span><span class="kpi-label">produits en base</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#38bdf8">1 101 311</span><span class="kpi-label">mouvements importés</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#34d399">0</span><span class="kpi-label">écart de stock</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#34d399">0</span><span class="kpi-label">stock négatif</span></div>
+          </div>
+          <article class="card reveal" style="--d:.22s">
+            <div class="chips">
+              <span class="chip cyan">31 routes FastAPI</span><span class="chip cyan">13 tables</span><span class="chip cyan">10 index</span>
+              <span class="chip emerald">3 triggers</span><span class="chip emerald">54 tests validation</span><span class="chip violet">DVC 5 stages</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 — M1 SUITE -->
+  <section class="slide" id="slide-9" data-title="M1 · Fiabilité, import massif et pipeline DVC" data-section="M1 · Inventory Management — Rania" style="--accent:#22d3ee">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M1 · Inventory Management</div>
+          <h2 class="title">Fiabilité, import massif et pipeline DVC</h2>
+          <p class="subtitle">Un import unique, transactionnel et contrôlé ; un pipeline reproductible en 5 stages pour valider les données et suivre les modèles.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#22d3ee">OR</span>
+          <span><strong>Oulmidi Rania</strong><span>Responsable M1 · Inventory Management</span></span>
+        </div>
+      </div>
+      <div class="split">
+        <article class="card accent reveal" style="--accent:#22d3ee; --d:.08s">
+          <div class="card-head"><h3>Import transactionnel — <span class="mono">scripts/import_dataset.py</span></h3><span class="chip cyan">--apply --if-empty</span></div>
+          <div class="pipeline-steps">
+            <div class="pstep"><span class="num">1</span><span><b>Valider</b><span>Fichiers M2 + résultats M3, colonnes, références, cohérence — rapport JSON.</span></span></div>
+            <div class="pstep"><span class="num">2</span><span><b>Charger en staging</b><span>COPY massif : 1,1 M de mouvements et 55 650 prévisions en quelques secondes.</span></span></div>
+            <div class="pstep"><span class="num">3</span><span><b>Insérer</b><span>Référentiels, produits, mouvements, demandes, prévisions, évaluations.</span></span></div>
+            <div class="pstep"><span class="num">4</span><span><b>Contrôler</b><span>Rowcounts, stocks attendus, sommes et unicité — toute anomalie annule l'import.</span></span></div>
+            <div class="pstep"><span class="num">5</span><span><b>Commit unique</b><span>Zéro donnée partielle ; le service <span class="mono">importer</span> s'exécute une seule fois dans Compose.</span></span></div>
+            <div class="pstep"><span class="num">6</span><span><b>Amorcer</b><span>Création du premier administrateur si la base est vide.</span></span></div>
+          </div>
+        </article>
+        <div class="stack">
+          <article class="card accent reveal" style="--accent:#a78bfa; --d:.13s">
+            <h3>Pipeline DVC — 5 stages</h3>
+            <div class="chevrons" style="margin:6px 0 9px">
+              <span class="chev">validation_stock</span><span class="chev-arrow">→</span>
+              <span class="chev">validation_ml</span><span class="chev-arrow">→</span>
+              <span class="chev">preparation_training</span><span class="chev-arrow">→</span>
+              <span class="chev">entrainement_modeles</span><span class="chev-arrow">→</span>
+              <span class="chev">evaluation_modeles</span>
+            </div>
+            <ul class="clean">
+              <li><span class="mono">params.yaml</span> : <b>max_products 5</b>, test_size 30, folds 3, seed 42.</li>
+              <li><span class="mono">dvc repro</span>, <span class="mono">dvc dag</span>, <span class="mono">dvc metrics show</span>.</li>
+              <li>Archives ZIP reconstruites de façon déterministe depuis les CSV extraits.</li>
+              <li>Métriques agrégées dans <span class="mono">reports/forecast_metrics.json</span>.</li>
+            </ul>
+          </article>
+          <article class="card reveal" style="--d:.18s">
+            <h3>Ce que ça garantit</h3>
+            <div class="grid g2" style="gap:8px">
+              <div class="mini-kpi"><b>54</b><span>tests réussis à la validation M1</span></div>
+              <div class="mini-kpi"><b>0</b><span>écart de stock après import</span></div>
+              <div class="mini-kpi"><b>5</b><span>stages DVC reproductibles</span></div>
+              <div class="mini-kpi"><b>1</b><span>transaction unique, rollback garanti</span></div>
+            </div>
+          </article>
+          <div class="note reveal" style="--d:.22s"><span><b>Source unique de vérité :</b> M1 ne devine jamais l'état du stock — il le dérive des mouvements et le protège par des contraintes SQL.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 — M3 ALAE -->
+  <section class="slide" id="slide-10" data-title="M3 · Demand Forecasting — 9 modèles, 1 champion par produit" data-section="M3 · Demand Forecasting — Alae" style="--accent:#a78bfa">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M3 · Demand Forecasting</div>
+          <h2 class="title">9 modèles candidats, un champion par produit</h2>
+          <p class="subtitle">Une prévision journalière à 30 jours avec intervalle de confiance, sélectionnée automatiquement par validation chronologique — sans fuite de données.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#a78bfa">AM</span>
+          <span><strong>Alae Moussa Laachiri</strong><span>Responsable M3 · Demand Forecasting</span></span>
+        </div>
+      </div>
+      <div class="grid g2">
+        <article class="card accent reveal" style="--accent:#a78bfa; --d:.08s">
+          <div class="card-head"><h3>Pipeline par produit</h3><span class="chip violet">forecasting/</span></div>
+          <div class="pipeline-steps">
+            <div class="pstep"><span class="num">1</span><span><b>Préparer la série</b><span>Tri, dédoublonnage, réindexation calendaire, jours sans vente = 0.</span></span></div>
+            <div class="pstep"><span class="num">2</span><span><b>Séparer</b><span>30 derniers jours en test final · <span class="mono">zero_ratio</span> calculé hors test.</span></span></div>
+            <div class="pstep"><span class="num">3</span><span><b>Valider</b><span>Walk-forward 3 folds × 30 jours (repli holdout si historique court).</span></span></div>
+            <div class="pstep"><span class="num">4</span><span><b>Comparer &amp; sélectionner</b><span>MAE, RMSE, MAPE, WAPE → meilleur modèle, réentraîné sur tout l'historique.</span></span></div>
+            <div class="pstep"><span class="num">5</span><span><b>Prévoir &amp; tracer</b><span>30 jours + IC 95 %, sauvegarde, run MLflow, version dans le registry.</span></span></div>
+          </div>
+        </article>
+        <article class="card accent reveal" style="--accent:#38bdf8; --d:.13s">
+          <div class="card-head"><h3>9 modèles, 4 familles</h3><span class="chip cyan">16 230 évaluations</span></div>
+          <div class="grid g2" style="gap:8px">
+            <div class="mini-kpi"><b style="font-size:.95rem">Baselines</b><span>naive · seasonal_naive · sma_7 · ema_7</span></div>
+            <div class="mini-kpi"><b style="font-size:.95rem">Statistiques</b><span>Holt-Winters (exp_smoothing) · SARIMA</span></div>
+            <div class="mini-kpi"><b style="font-size:.95rem">Intermittent</b><span>Croston — taille / intervalle des demandes</span></div>
+            <div class="mini-kpi"><b style="font-size:.95rem">Machine Learning</b><span>Random Forest 200 arbres · Gradient Boosting 300</span></div>
+          </div>
+          <div class="note" style="margin-top:9px"><span><b>Règle de sélection :</b> si <span class="mono">zero_ratio &gt; 0,5</span> → MAE ; sinon WAPE (égalité départagée par MAE). Les séries intermittentes ne sont pas pénalisées par des ratios instables.</span></div>
+        </article>
+      </div>
+      <div class="split split-60">
+        <article class="card diagram-wrap reveal" style="--d:.18s">
+          <svg viewBox="0 0 640 230" class="diagram" role="img" aria-label="Validation chronologique walk-forward : trois folds de 30 jours, test final de 30 jours, puis réentraînement sur 739 jours.">
+            <text x="0" y="14" font-size="11.5" font-weight="700" fill="#cbd5e1">Sélection walk-forward — 3 folds × 30 jours (709 j)</text>
+            <rect x="470" y="5" width="10" height="10" rx="2" fill="#818cf8" fill-opacity=".7"/>
+            <text x="486" y="14" font-size="9.5" fill="#94a3b8">entraînement</text>
+            <rect x="560" y="5" width="10" height="10" rx="2" fill="#fbbf24" fill-opacity=".85"/>
+            <text x="576" y="14" font-size="9.5" fill="#94a3b8">validation</text>
+            <!-- fold 1 -->
+            <text x="0" y="45" font-size="10.5" fill="#94a3b8">Fold 1</text>
+            <rect x="64" y="30" width="377.6" height="22" rx="5" fill="rgba(129,140,248,.5)" stroke="#818cf8"/>
+            <rect x="441.6" y="30" width="18.3" height="22" rx="4" fill="rgba(251,191,36,.8)" stroke="#fbbf24"/>
+            <text x="72" y="45" font-size="10.5" fill="#e0e7ff">train 619 j</text>
+            <text x="468" y="45" font-size="10" fill="#94a3b8">val 30 j</text>
+            <!-- fold 2 -->
+            <text x="0" y="81" font-size="10.5" fill="#94a3b8">Fold 2</text>
+            <rect x="64" y="66" width="395.9" height="22" rx="5" fill="rgba(129,140,248,.5)" stroke="#818cf8"/>
+            <rect x="459.9" y="66" width="18.3" height="22" rx="4" fill="rgba(251,191,36,.8)" stroke="#fbbf24"/>
+            <text x="72" y="81" font-size="10.5" fill="#e0e7ff">train 649 j</text>
+            <text x="486" y="81" font-size="10" fill="#94a3b8">val 30 j</text>
+            <!-- fold 3 -->
+            <text x="0" y="117" font-size="10.5" fill="#94a3b8">Fold 3</text>
+            <rect x="64" y="102" width="414.2" height="22" rx="5" fill="rgba(129,140,248,.5)" stroke="#818cf8"/>
+            <rect x="478.2" y="102" width="18.3" height="22" rx="4" fill="rgba(251,191,36,.8)" stroke="#fbbf24"/>
+            <text x="72" y="117" font-size="10.5" fill="#e0e7ff">train 679 j</text>
+            <text x="504" y="117" font-size="10" fill="#94a3b8">val 30 j</text>
+            <!-- separator -->
+            <line x1="0" y1="140" x2="640" y2="140" stroke="rgba(148,163,184,.18)" stroke-dasharray="4 4"/>
+            <text x="0" y="158" font-size="11.5" font-weight="700" fill="#cbd5e1">Test final — jamais utilisé pour la sélection</text>
+            <text x="0" y="181" font-size="10.5" fill="#94a3b8">Test</text>
+            <rect x="64" y="166" width="432.5" height="22" rx="5" fill="rgba(129,140,248,.5)" stroke="#818cf8"/>
+            <rect x="496.5" y="166" width="18.3" height="22" rx="4" fill="rgba(251,113,133,.8)" stroke="#fb7185"/>
+            <text x="72" y="181" font-size="10.5" fill="#e0e7ff">train 709 j</text>
+            <text x="523" y="181" font-size="10" fill="#94a3b8">test 30 j</text>
+            <text x="0" y="218" font-size="10.5" fill="#94a3b8">Puis réentraînement du champion sur 739 jours → prévisions 30 jours + IC 95 %</text>
+          </svg>
+        </article>
+        <article class="card accent reveal" style="--accent:#34d399; --d:.22s">
+          <h3>Sortie contractuelle</h3>
+          <div class="formula" style="font-size:.74em;line-height:1.5">id_produit · date_prevue<br>quantite_prevue · borne_inf<br>borne_sup · modele · date_calcul</div>
+          <p class="small" style="margin-top:8px">Un format unique, directement importable dans PostgreSQL et consommé par M1 et M4.</p>
+          <div class="chips" style="margin-top:8px"><span class="chip emerald">30 jours</span><span class="chip emerald">IC 95 %</span><span class="chip emerald">bornes ≥ 0</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 — M3 RÉSULTATS -->
+  <section class="slide" id="slide-11" data-title="M3 · Résultats &amp; sélection : ce que les données disent" data-section="M3 · Demand Forecasting — Alae" style="--accent:#a78bfa">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M3 · Demand Forecasting</div>
+          <h2 class="title">Résultats &amp; sélection : ce que les données disent</h2>
+          <p class="subtitle">Le run complet a évalué 1 855 produits avec 0 erreur : chaque produit reçoit le modèle le plus adapté à son profil de demande.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#a78bfa">AM</span>
+          <span><strong>Alae Moussa Laachiri</strong><span>Responsable M3 · Demand Forecasting</span></span>
+        </div>
+      </div>
+      <div class="split split-60">
+        <article class="card accent reveal" style="--accent:#a78bfa; --d:.08s">
+          <div class="card-head"><h3>Modèle retenu par produit — 1 855 produits</h3><span class="chip violet">run complet</span></div>
+          <svg viewBox="0 0 620 322" class="diagram" role="img" aria-label="Répartition des modèles sélectionnés : naive 885, exp_smoothing 236, sarima 161, sma_7 158, croston 141, seasonal_naive 140, ema_7 74, random_forest 35, gradient_boosting 25.">
+            <line x1="150" y1="6" x2="150" y2="304" stroke="rgba(148,163,184,.22)" stroke-width="1"/>
+            <g>
+              <text x="138" y="22" text-anchor="end" font-size="11.5" fill="#cbd5e1">naive</text>
+              <rect x="150" y="8" width="360" height="20" rx="5" fill="#38bdf8" fill-opacity=".85"/>
+              <text x="518" y="22" font-size="11" fill="#e2e8f0">885 · 47,7 %</text>
+            </g>
+            <g>
+              <text x="138" y="56" text-anchor="end" font-size="11.5" fill="#cbd5e1">exp_smoothing</text>
+              <rect x="150" y="42" width="96" height="20" rx="5" fill="#34d399" fill-opacity=".85"/>
+              <text x="254" y="56" font-size="11" fill="#e2e8f0">236 · 12,7 %</text>
+            </g>
+            <g>
+              <text x="138" y="90" text-anchor="end" font-size="11.5" fill="#cbd5e1">sarima</text>
+              <rect x="150" y="76" width="65.5" height="20" rx="5" fill="#a78bfa" fill-opacity=".85"/>
+              <text x="223.5" y="90" font-size="11" fill="#e2e8f0">161 · 8,7 %</text>
+            </g>
+            <g>
+              <text x="138" y="124" text-anchor="end" font-size="11.5" fill="#cbd5e1">sma_7</text>
+              <rect x="150" y="110" width="64.3" height="20" rx="5" fill="#22d3ee" fill-opacity=".85"/>
+              <text x="222.3" y="124" font-size="11" fill="#e2e8f0">158 · 8,5 %</text>
+            </g>
+            <g>
+              <text x="138" y="158" text-anchor="end" font-size="11.5" fill="#cbd5e1">croston</text>
+              <rect x="150" y="144" width="57.4" height="20" rx="5" fill="#fbbf24" fill-opacity=".85"/>
+              <text x="215.4" y="158" font-size="11" fill="#e2e8f0">141 · 7,6 %</text>
+            </g>
+            <g>
+              <text x="138" y="192" text-anchor="end" font-size="11.5" fill="#cbd5e1">seasonal_naive</text>
+              <rect x="150" y="178" width="56.9" height="20" rx="5" fill="#2dd4bf" fill-opacity=".85"/>
+              <text x="214.9" y="192" font-size="11" fill="#e2e8f0">140 · 7,5 %</text>
+            </g>
+            <g>
+              <text x="138" y="226" text-anchor="end" font-size="11.5" fill="#cbd5e1">ema_7</text>
+              <rect x="150" y="212" width="30.1" height="20" rx="5" fill="#818cf8" fill-opacity=".85"/>
+              <text x="188.1" y="226" font-size="11" fill="#e2e8f0">74 · 4,0 %</text>
+            </g>
+            <g>
+              <text x="138" y="260" text-anchor="end" font-size="11.5" fill="#cbd5e1">random_forest</text>
+              <rect x="150" y="246" width="14.2" height="20" rx="5" fill="#fb7185" fill-opacity=".85"/>
+              <text x="172.2" y="260" font-size="11" fill="#e2e8f0">35 · 1,9 %</text>
+            </g>
+            <g>
+              <text x="138" y="294" text-anchor="end" font-size="11.5" fill="#cbd5e1">gradient_boosting</text>
+              <rect x="150" y="280" width="10.2" height="20" rx="5" fill="#f97316" fill-opacity=".85"/>
+              <text x="168.2" y="294" font-size="11" fill="#e2e8f0">25 · 1,3 %</text>
+            </g>
+          </svg>
+        </article>
+        <div class="stack">
+          <div class="grid g2 reveal" style="--d:.12s">
+            <div class="card kpi-card"><span class="kpi" style="--accent:#a78bfa">1 855</span><span class="kpi-label">produits traités · 0 erreur</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#38bdf8">16 230</span><span class="kpi-label">comparaisons produit × modèle</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#34d399">100 %</span><span class="kpi-label">statut ok · 1 854 walk-forward</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#fbbf24">55 650</span><span class="kpi-label">prévisions · 1 855 × 30 jours</span></div>
+          </div>
+          <article class="card accent reveal" style="--accent:#34d399; --d:.17s">
+            <h3>Run serveur reproductible — 5 champions</h3>
+            <p class="small" style="margin-bottom:6px">Rejoué dans l'image trainer contre le MLflow de la pile : mêmes métriques que la référence.</p>
+            <div class="chips">
+              <span class="chip emerald">MAE 2,908571</span><span class="chip emerald">RMSE 5,810815</span>
+              <span class="chip amber">MAPE 105,49 *</span><span class="chip amber">WAPE 120,12 *</span>
+            </div>
+            <p class="tiny" style="margin-top:6px">* 3 produits définis sur 5 · séries intermittentes : MAE privilégiée, ratios instables.</p>
+          </article>
+          <article class="card reveal" style="--d:.21s">
+            <h3>Prévisions livrées à M4</h3>
+            <p class="small">1 855 produits × 30 jours · du 10/12/2011 au 08/01/2012 · 150 lignes rafraîchies via les champions MLflow en production.</p>
+          </article>
+        </div>
+      </div>
+      <div class="note reveal" style="--d:.25s"><span><b>Lecture :</b> Naïve (47,7 %), Holt-Winters + SARIMA (21,4 %) et lissages (12,5 %) couvrent 81,6 % des produits ; Croston (7,6 %) cible l'intermittent ; le ML reste minoritaire (3,2 %) car les séries sont courtes et bruitées.</span></div>
+    </div>
+  </section>
+
+  <!-- 12 — M3 MLFLOW -->
+  <section class="slide" id="slide-12" data-title="M3 · MLflow &amp; Model Registry — du run au champion servi" data-section="M3 · Demand Forecasting — Alae" style="--accent:#a78bfa">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M3 · Demand Forecasting</div>
+          <h2 class="title">MLflow &amp; Model Registry : du run au champion servi</h2>
+          <p class="subtitle">Chaque entraînement est tracé, versionné et rejouable : runs parent/enfants, artefacts, modèles pyfunc et alias <b>champion</b> promu automatiquement.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#a78bfa">AM</span>
+          <span><strong>Alae Moussa Laachiri</strong><span>Responsable M3 · Demand Forecasting</span></span>
+        </div>
+      </div>
+      <article class="card diagram-wrap reveal" style="--d:.08s">
+        <svg viewBox="0 0 1160 246" class="diagram" role="img" aria-label="Cycle de vie MLflow : pipeline M3, runs MLflow, artefacts, Model Registry et serving via alias champion.">
+          <!-- stage labels -->
+          <text x="26" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#22d3ee">01 · ENTRAÎNER</text>
+          <text x="250" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#a78bfa">02 · TRACER</text>
+          <text x="504" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#34d399">03 · VERSIONNER</text>
+          <text x="758" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#fbbf24">04 · PROMOUVOIR</text>
+          <text x="982" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#fb7185">05 · SERVIR</text>
+          <!-- boxes -->
+          <rect x="12" y="30" width="200" height="118" rx="14" fill="rgba(34,211,238,.07)" stroke="rgba(34,211,238,.4)"/>
+          <text x="26" y="58" class="sv-t sv-b">Pipeline M3</text>
+          <text x="26" y="82" class="sv-s">9 modèles candidats</text>
+          <text x="26" y="100" class="sv-s">walk-forward 3 × 30 j</text>
+          <text x="26" y="118" class="sv-s">sélection par produit</text>
+          <line x1="212" y1="90" x2="232" y2="90" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arr-violet)"/>
+
+          <rect x="236" y="30" width="230" height="118" rx="14" fill="rgba(167,139,250,.07)" stroke="rgba(167,139,250,.42)"/>
+          <text x="250" y="58" class="sv-t sv-b">Runs MLflow</text>
+          <text x="250" y="82" class="sv-s">run parent (batch)</text>
+          <text x="250" y="100" class="sv-s">5 runs enfants (1 / produit)</text>
+          <text x="250" y="118" class="sv-s">métriques · tags · statut</text>
+          <line x1="466" y1="90" x2="486" y2="90" stroke="#34d399" stroke-width="1.8" marker-end="url(#arr-emerald)"/>
+
+          <rect x="490" y="30" width="230" height="118" rx="14" fill="rgba(52,211,153,.07)" stroke="rgba(52,211,153,.42)"/>
+          <text x="504" y="58" class="sv-t sv-b">Artefacts</text>
+          <text x="504" y="82" class="sv-s">metrics.csv · model_comparison.csv</text>
+          <text x="504" y="100" class="sv-s">metadata.json</text>
+          <text x="504" y="118" class="sv-s">modèle pyfunc ForecastPyFunc</text>
+          <line x1="720" y1="90" x2="740" y2="90" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+
+          <rect x="744" y="30" width="200" height="118" rx="14" fill="rgba(251,191,36,.07)" stroke="rgba(251,191,36,.42)"/>
+          <text x="758" y="58" class="sv-t sv-b">Model Registry</text>
+          <text x="758" y="82" class="sv-mono" fill="#fde68a">m3_forecast_&lt;id&gt;</text>
+          <text x="758" y="100" class="sv-s">versions 1, 2, 3…</text>
+          <text x="758" y="118" class="sv-s">alias champion</text>
+          <line x1="944" y1="90" x2="964" y2="90" stroke="#fb7185" stroke-width="1.8" marker-end="url(#arr-rose)"/>
+
+          <rect x="968" y="30" width="180" height="118" rx="14" fill="rgba(251,113,133,.07)" stroke="rgba(251,113,133,.42)"/>
+          <text x="982" y="58" class="sv-t sv-b">Serving</text>
+          <text x="982" y="82" class="sv-s">--from-registry</text>
+          <text x="982" y="100" class="sv-s">ou API MLflow</text>
+          <text x="982" y="118" class="sv-s">30 jours + IC 95 %</text>
+
+          <!-- bottom bar -->
+          <rect x="12" y="176" width="1136" height="54" rx="14" fill="rgba(251,191,36,.07)" stroke="rgba(251,191,36,.32)"/>
+          <text x="580" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fde68a">Alias champion — promu automatiquement à chaque nouvelle version</text>
+          <text x="580" y="217" text-anchor="middle" font-size="11" fill="#cbd5e1">Promotion manuelle : scripts/promote_model.py · Serving : models:/m3_forecast_10002@champion</text>
+        </svg>
+      </article>
+      <div class="grid g3">
+        <article class="card accent reveal" style="--accent:#a78bfa; --d:.12s">
+          <h3>Expérience &amp; runs</h3>
+          <ul class="clean">
+            <li>Expérience <span class="mono">m3-demand-forecasting</span>.</li>
+            <li>Run parent <span class="mono">production-run-20261227</span> (<span class="mono">0e20a6e8…</span>).</li>
+            <li>5 runs enfants · 6 runs · statut FINISHED.</li>
+            <li>Run complet 1 855 produits réalisé le 19/12/2026.</li>
+          </ul>
+        </article>
+        <article class="card accent reveal" style="--accent:#fbbf24; --d:.16s">
+          <h3>Registry &amp; alias</h3>
+          <ul class="clean">
+            <li>5 modèles <span class="mono">m3_forecast_10002</span>, <span class="mono">10125</span>, <span class="mono">10133</span>, <span class="mono">10135</span>, <span class="mono">11001</span>.</li>
+            <li>Version 1 · alias <b>champion</b> sur chaque modèle.</li>
+            <li>Auto-promotion à chaque version · promotion manuelle possible.</li>
+          </ul>
+        </article>
+        <article class="card accent reveal" style="--accent:#fb7185; --d:.2s">
+          <h3>Serving &amp; métriques</h3>
+          <ul class="clean">
+            <li><span class="mono">--from-registry --alias champion</span> → 150 lignes générées.</li>
+            <li>MAE 2,908571 · RMSE 5,810815 : identiques à la référence.</li>
+            <li>Interface publique : <span class="mono">mlflow.naoufalelouahabi.com</span>.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 — M4 NAOUFAL -->
+  <section class="slide" id="slide-13" data-title="M4 · Stock Intelligence — transformer la prévision en décision" data-section="M4 · Stock Intelligence — Naoufal" style="--accent:#fbbf24">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M4 · Stock Intelligence</div>
+          <h2 class="title">Transformer la prévision en décision explicable</h2>
+          <p class="subtitle">Le moteur croise stock réel, demande hybride et prévisions M3 pour calculer seuils, alertes et recommandations de réapprovisionnement priorisées.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#fbbf24">NE</span>
+          <span><strong>Naoufal El Ouahabi</strong><span>Responsable M4 · Stock Intelligence</span></span>
+        </div>
+      </div>
+      <div class="split split-60">
+        <article class="card diagram-wrap reveal" style="--d:.08s">
+          <svg viewBox="0 0 700 404" class="diagram" role="img" aria-label="Moteur M4 : entrées M1, M2 et M3, statistiques de demande, stock de sécurité, point de commande, projection du stock, alertes et recommandations persistées.">
+            <!-- inputs -->
+            <rect x="8" y="6" width="214" height="48" rx="11" fill="rgba(34,211,238,.07)" stroke="rgba(34,211,238,.38)"/>
+            <text x="20" y="25" font-size="12" font-weight="700" fill="#e2e8f0">M1 · produits &amp; stocks</text>
+            <text x="20" y="41" font-size="10" fill="#94a3b8">4 877 produits · 1,1 M mouvements</text>
+            <rect x="243" y="6" width="214" height="48" rx="11" fill="rgba(52,211,153,.07)" stroke="rgba(52,211,153,.38)"/>
+            <text x="255" y="25" font-size="12" font-weight="700" fill="#e2e8f0">M2 · demande hybride</text>
+            <text x="255" y="41" font-size="10" fill="#94a3b8">1 855 séries nettoyées + 3 022 repli</text>
+            <rect x="478" y="6" width="214" height="48" rx="11" fill="rgba(167,139,250,.07)" stroke="rgba(167,139,250,.38)"/>
+            <text x="490" y="25" font-size="12" font-weight="700" fill="#e2e8f0">M3 · prévisions 30 j</text>
+            <text x="490" y="41" font-size="10" fill="#94a3b8">55 650 points · IC 95 %</text>
+            <!-- merge bus -->
+            <path d="M115 54 V66 H585 V54" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5"/>
+            <line x1="350" y1="66" x2="350" y2="74" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr-sky)"/>
+            <!-- stats -->
+            <rect x="140" y="78" width="420" height="46" rx="11" fill="rgba(56,189,248,.08)" stroke="rgba(56,189,248,.38)"/>
+            <text x="350" y="98" text-anchor="middle" font-size="12" font-weight="700" fill="#e2e8f0">Fenêtre 90 jours · d̄, σ · garde-fou 21 jours</text>
+            <text x="350" y="114" text-anchor="middle" font-size="10" fill="#94a3b8">jours sans vente inclus · fenêtre tronquée à la première trace</text>
+            <!-- split -->
+            <path d="M350 124 V134 H190 V142" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <path d="M350 124 V134 H510 V142" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <!-- SS / ROP -->
+            <rect x="36" y="146" width="308" height="54" rx="11" fill="rgba(251,191,36,.07)" stroke="rgba(251,191,36,.36)"/>
+            <text x="50" y="166" font-size="12" font-weight="700" fill="#fde68a">Stock de sécurité (SS)</text>
+            <text x="50" y="186" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="#fef3c7">z(SL) × √(LT·σd² + d̄²·σLT²)</text>
+            <rect x="356" y="146" width="308" height="54" rx="11" fill="rgba(251,191,36,.07)" stroke="rgba(251,191,36,.36)"/>
+            <text x="370" y="166" font-size="12" font-weight="700" fill="#fde68a">Point de commande (ROP)</text>
+            <text x="370" y="186" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="#fef3c7">ROP = d̄ × LT + SS</text>
+            <!-- merge to projection -->
+            <path d="M190 200 V210 H350 V214" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <path d="M510 200 V210 H350" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5"/>
+            <rect x="70" y="218" width="560" height="46" rx="11" fill="rgba(56,189,248,.07)" stroke="rgba(56,189,248,.36)"/>
+            <text x="350" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#e2e8f0">Projection du stock → statut</text>
+            <text x="350" y="254" text-anchor="middle" font-size="10.5" fill="#94a3b8">RUPTURE · CRITIQUE · SOUS SEUIL · SURSTOCK · OK</text>
+            <!-- split to outputs -->
+            <path d="M350 264 V276 H190 V284" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <path d="M350 264 V276 H510 V284" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+            <rect x="36" y="288" width="308" height="54" rx="11" fill="rgba(251,113,133,.07)" stroke="rgba(251,113,133,.36)"/>
+            <text x="50" y="308" font-size="12" font-weight="700" fill="#fecdd3">Alertes — 3 niveaux</text>
+            <text x="50" y="326" font-size="10.5" fill="#94a3b8">CRITIQUE · AVERTISSEMENT · INFORMATION</text>
+            <rect x="356" y="288" width="308" height="54" rx="11" fill="rgba(52,211,153,.07)" stroke="rgba(52,211,153,.36)"/>
+            <text x="370" y="308" font-size="12" font-weight="700" fill="#a7f3d0">Recommandations de réapprovisionnement</text>
+            <text x="370" y="326" font-size="10.5" fill="#94a3b8">EOQ · quantité · date · priorité 0-100</text>
+            <!-- bottom bar -->
+            <path d="M190 342 V352 H510 V342" fill="none" stroke="rgba(148,163,184,.55)" stroke-width="1.5"/>
+            <line x1="350" y1="352" x2="350" y2="358" stroke="#34d399" stroke-width="1.8" marker-end="url(#arr-emerald)"/>
+            <rect x="70" y="362" width="560" height="36" rx="10" fill="rgba(52,211,153,.08)" stroke="rgba(52,211,153,.3)"/>
+            <text x="350" y="385" text-anchor="middle" font-size="12" font-weight="700" fill="#a7f3d0">Persistance PostgreSQL → API M4 → UI M5</text>
+          </svg>
+        </article>
+        <div class="stack">
+          <article class="card accent reveal" style="--accent:#fbbf24; --d:.12s">
+            <h3>Formules clés</h3>
+            <div class="formula" style="margin-bottom:6px"><b>SS</b> = z(SL) × √(LT·σd² + d̄²·σLT²)<br><b>ROP</b> = d̄ × LT + SS<br><b>EOQ</b> = √(2·D·S / (prix × taux))</div>
+            <p class="tiny">z(95 %) = 1,645 · z(99 %) = 2,326 · σLT par défaut = 10 % du délai fournisseur.</p>
+          </article>
+          <article class="card accent reveal" style="--accent:#34d399; --d:.16s">
+            <h3>Demande hybride &amp; garde-fous</h3>
+            <ul class="clean">
+              <li><b>1 855</b> produits avec demande nettoyée M2 (jours aberrants écrêtés).</li>
+              <li><b>3 022</b> autres produits : repli sur les sorties brutes des mouvements.</li>
+              <li>Fenêtre 90 j · minimum 21 j · stock nul sans demande = dormant, pas rupture.</li>
+            </ul>
+          </article>
+          <article class="card accent reveal" style="--accent:#fb7185; --d:.2s">
+            <h3>Décision explicable</h3>
+            <p class="small">Chaque recommandation expose sa <b>justification</b>, ses <b>métriques</b> (demande de protection, SS, EOQ, stock max, coût estimé) et un <b>score de priorité 0-100</b>.</p>
+            <div class="chips" style="margin-top:8px"><span class="chip rose">Alertes</span><span class="chip rose">Recommandations</span><span class="chip rose">Seuils persistés</span></div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 — M4 RÉSULTATS -->
+  <section class="slide" id="slide-14" data-title="M4 · Alertes, recommandations &amp; API — résultats live" data-section="M4 · Stock Intelligence — Naoufal" style="--accent:#fbbf24">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M4 · Stock Intelligence</div>
+          <h2 class="title">Alertes, recommandations &amp; API : les résultats live</h2>
+          <p class="subtitle">Le moteur tourne sur PostgreSQL réel : 4 877 produits analysés, 4 210 alertes actives et 1 278 recommandations persistées — aucune donnée de démonstration.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#fbbf24">NE</span>
+          <span><strong>Naoufal El Ouahabi</strong><span>Responsable M4 · Stock Intelligence</span></span>
+        </div>
+      </div>
+      <div class="split">
+        <div class="stack">
+          <div class="grid g2 reveal" style="--d:.08s">
+            <div class="card kpi-card"><span class="kpi" style="--accent:#fb7185">4 210</span><span class="kpi-label">alertes actives</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#34d399">1 278</span><span class="kpi-label">recommandations en attente · ≈ 2,25 M MAD</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#fbbf24">2,01 M</span><span class="kpi-label">MAD de valeur de stock</span></div>
+            <div class="card kpi-card"><span class="kpi" style="--accent:#38bdf8">3,63 %</span><span class="kpi-label">taux de rupture · couverture 300,8 j · rotation 8,25</span></div>
+          </div>
+          <article class="card reveal" style="--d:.13s">
+            <div class="card-head"><h3>Répartition des alertes</h3><span class="chip rose">état live</span></div>
+            <div class="donut-wrap">
+              <div class="donut" aria-hidden="true"></div>
+              <div class="donut-legend">
+                <span><i style="background:#fb7185"></i>Critique <b>513</b></span>
+                <span><i style="background:#fbbf24"></i>Avertissement <b>442</b></span>
+                <span><i style="background:#38bdf8"></i>Information <b>3 255</b></span>
+              </div>
+            </div>
+          </article>
+          <article class="card reveal" style="--d:.17s">
+            <h3>État du stock — API M1 <span class="mono">/stock/resume</span></h3>
+            <div class="chips">
+              <span class="chip rose">177 rupture</span><span class="chip amber">359 critique</span>
+              <span class="chip sky">391 à commander</span><span class="chip emerald">3 950 normal</span>
+            </div>
+          </article>
+        </div>
+        <article class="card accent reveal" style="--accent:#fbbf24; --d:.1s">
+          <div class="card-head"><h3>API M4 — FastAPI autonome (:8001)</h3><span class="chip amber">Bearer M1 accepté</span></div>
+          <table class="endpoint-table" aria-label="Endpoints principaux de l'API M4">
+            <tbody>
+              <tr><td><span class="m get">GET</span></td><td><code>/health</code></td><td>santé publique · source PostgreSQL</td></tr>
+              <tr><td><span class="m get">GET</span></td><td><code>/api/v1/stock-intelligence/kpis</code></td><td>KPI consolidés</td></tr>
+              <tr><td><span class="m get">GET</span> <span class="m put">PUT</span></td><td><code>/api/v1/stock-intelligence/settings</code></td><td>seuils M4 · recalcul</td></tr>
+              <tr><td><span class="m post">POST</span></td><td><code>/api/v1/stock-intelligence/run</code></td><td>recalcul manuel journalisé</td></tr>
+              <tr><td><span class="m get">GET</span></td><td><code>/api/v1/alerts</code></td><td>filtres niveau / statut / type</td></tr>
+              <tr><td><span class="m patch">PATCH</span></td><td><code>/api/v1/alerts/{id}/status</code></td><td>VUE · TRAITEE · IGNOREE</td></tr>
+              <tr><td><span class="m get">GET</span></td><td><code>/api/v1/recommendations</code></td><td>propositions de commande</td></tr>
+              <tr><td><span class="m get">GET</span></td><td><code>/api/v1/recommendations/grouped-by-supplier</code></td><td>regroupement fournisseur</td></tr>
+              <tr><td><span class="m get">GET</span></td><td><code>/api/v1/recommendations/export.csv</code></td><td>export CSV</td></tr>
+              <tr><td><span class="m post">POST</span></td><td><code>/api/v1/recommendations/{id}/validate</code></td><td>validation / ajustement</td></tr>
+              <tr><td><span class="m post">POST</span></td><td><code>/api/v1/recommendations/{id}/reject</code></td><td>rejet motivé</td></tr>
+            </tbody>
+          </table>
+          <div class="note" style="margin-top:9px"><span><b>Persistance :</b> <span class="mono">alertes</span>, <span class="mono">recommandations</span>, <span class="mono">parametres_m4</span> et <span class="mono">journal_actions</span> — les décisions survivent aux recalculs et aux redémarrages.</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 — M5 TAHA -->
+  <section class="slide" id="slide-15" data-title="M5 · Interface Streamlit — 10 écrans, un parcours cohérent" data-section="M5 · Interface &amp; Intégration — Taha" style="--accent:#fb7185">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M5 · Interface &amp; Intégration</div>
+          <h2 class="title">10 écrans Streamlit, un parcours cohérent</h2>
+          <p class="subtitle">Une interface unique qui expose réellement les données M1, M3 et M4 : chaque écran appelle les API avec authentification, sans jamais inventer de données.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#fb7185">TA</span>
+          <span><strong>Taha</strong><span>Responsable M5 · Interface &amp; Intégration</span></span>
+        </div>
+      </div>
+      <article class="card diagram-wrap reveal" style="--d:.08s">
+        <svg viewBox="0 0 1160 160" class="diagram" role="img" aria-label="Architecture M5 : Streamlit, services UI, client API, API M1 et M4, PostgreSQL.">
+          <rect x="10" y="28" width="250" height="104" rx="14" fill="rgba(251,113,133,.07)" stroke="rgba(251,113,133,.42)"/>
+          <text x="26" y="58" class="sv-t sv-b">M5 · Streamlit multipage</text>
+          <text x="26" y="80" class="sv-s">Home + 9 pages métier</text>
+          <text x="26" y="98" class="sv-s">thème sombre partagé</text>
+          <text x="26" y="116" class="sv-s">composants &amp; graphiques</text>
+
+          <rect x="330" y="8" width="250" height="64" rx="12" fill="rgba(167,139,250,.07)" stroke="rgba(167,139,250,.4)"/>
+          <text x="344" y="30" class="sv-t sv-b">services/ui.py</text>
+          <text x="344" y="48" class="sv-s">thème · formatage · auth/rôles · flash</text>
+
+          <rect x="330" y="88" width="250" height="64" rx="12" fill="rgba(34,211,238,.07)" stroke="rgba(34,211,238,.4)"/>
+          <text x="344" y="110" class="sv-t sv-b">services/api_client.py</text>
+          <text x="344" y="128" class="sv-s">client HTTP unique · Bearer · erreurs</text>
+
+          <rect x="670" y="8" width="230" height="64" rx="12" fill="rgba(34,211,238,.07)" stroke="rgba(34,211,238,.4)"/>
+          <text x="684" y="30" class="sv-t sv-b">API M1 · :8000</text>
+          <text x="684" y="48" class="sv-s">produits · stock · prévisions</text>
+
+          <rect x="670" y="88" width="230" height="64" rx="12" fill="rgba(251,191,36,.07)" stroke="rgba(251,191,36,.4)"/>
+          <text x="684" y="110" class="sv-t sv-b">API M4 · :8001</text>
+          <text x="684" y="128" class="sv-s">KPI · alertes · recommandations</text>
+
+          <rect x="950" y="28" width="200" height="104" rx="14" fill="rgba(56,189,248,.07)" stroke="rgba(56,189,248,.4)"/>
+          <text x="966" y="58" class="sv-t sv-b">PostgreSQL</text>
+          <text x="966" y="80" class="sv-s">source unique</text>
+          <text x="966" y="98" class="sv-s">décisions persistées</text>
+          <text x="966" y="116" class="sv-s">M1 + M4 même base</text>
+
+          <path d="M260 60 C 290 60, 300 40, 326 40" fill="none" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr-violet)"/>
+          <path d="M260 100 C 290 100, 300 120, 326 120" fill="none" stroke="#22d3ee" stroke-width="1.7" marker-end="url(#arr-cyan)"/>
+          <line x1="455" y1="72" x2="455" y2="84" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr-violet)"/>
+          <line x1="580" y1="40" x2="666" y2="40" stroke="#22d3ee" stroke-width="1.7" marker-end="url(#arr-cyan)"/>
+          <line x1="580" y1="120" x2="666" y2="120" stroke="#fbbf24" stroke-width="1.7" marker-end="url(#arr-amber)"/>
+          <path d="M900 40 C 925 40, 930 65, 946 65" fill="none" stroke="#38bdf8" stroke-width="1.7" marker-end="url(#arr-sky)"/>
+          <path d="M900 120 C 925 120, 930 100, 946 100" fill="none" stroke="#38bdf8" stroke-width="1.7" marker-end="url(#arr-sky)"/>
+        </svg>
+      </article>
+      <div class="grid g5">
+        <article class="card page-card reveal" style="--accent:#22d3ee; --d:.1s"><div class="ptop"><span class="page-num">1</span><h4>Tableau de bord</h4></div><p>KPI M1/M4, priorités, activité récente.</p></article>
+        <article class="card page-card reveal" style="--accent:#22d3ee; --d:.12s"><div class="ptop"><span class="page-num">2</span><h4>Produits</h4></div><p>Catalogue, CRUD, archivage, recherche.</p></article>
+        <article class="card page-card reveal" style="--accent:#22d3ee; --d:.14s"><div class="ptop"><span class="page-num">3</span><h4>Stocks</h4></div><p>État, couverture, valorisation.</p></article>
+        <article class="card page-card reveal" style="--accent:#a78bfa; --d:.16s"><div class="ptop"><span class="page-num">4</span><h4>Prévisions</h4></div><p>Courbes M3, IC 95 %, métriques.</p></article>
+        <article class="card page-card reveal" style="--accent:#fbbf24; --d:.18s"><div class="ptop"><span class="page-num">5</span><h4>Alertes</h4></div><p>Filtres niveau/statut, traitement.</p></article>
+        <article class="card page-card reveal" style="--accent:#fbbf24; --d:.2s"><div class="ptop"><span class="page-num">6</span><h4>Recommandations</h4></div><p>Validation/rejet, groupement fournisseur, export CSV.</p></article>
+        <article class="card page-card reveal" style="--accent:#22d3ee; --d:.22s"><div class="ptop"><span class="page-num">7</span><h4>Mouvements</h4></div><p>Historique filtré, saisie entrée/sortie/retour.</p></article>
+        <article class="card page-card reveal" style="--accent:#22d3ee; --d:.24s"><div class="ptop"><span class="page-num">8</span><h4>Référentiels</h4></div><p>Catégories et fournisseurs.</p></article>
+        <article class="card page-card reveal" style="--accent:#fbbf24; --d:.26s"><div class="ptop"><span class="page-num">9</span><h4>Paramètres</h4></div><p>Seuils M4 et recalcul.</p></article>
+        <article class="card page-card reveal" style="--accent:#fb7185; --d:.28s"><div class="ptop"><span class="page-num">10</span><h4>Administration</h4></div><p>Utilisateurs, rôles, journal.</p></article>
+      </div>
+      <div class="chips reveal" style="--d:.3s">
+        <span class="chip rose">28 exigences F1–F28</span><span class="chip cyan">client API unique</span><span class="chip emerald">thème sombre</span>
+        <span class="chip violet">Docker Streamlit</span><span class="chip amber">états vides &amp; erreurs gérés</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16 — M5 INTÉGRATION -->
+  <section class="slide" id="slide-16" data-title="M5 · Intégration &amp; expérience utilisateur" data-section="M5 · Interface &amp; Intégration — Taha" style="--accent:#fb7185">
+    <div class="slide-inner">
+      <div class="head-row">
+        <div class="section-head reveal">
+          <div class="kicker">M5 · Interface &amp; Intégration</div>
+          <h2 class="title">Une matrice d'intégration réelle, pas une maquette</h2>
+          <p class="subtitle">Chaque écran est branché sur les API M1, M3 et M4 avec le même jeton Bearer et les permissions du rôle connecté.</p>
+        </div>
+        <div class="member-chip reveal" style="--d:.06s">
+          <span class="avatar" style="--c:#fb7185">TA</span>
+          <span><strong>Taha</strong><span>Responsable M5 · Interface &amp; Intégration</span></span>
+        </div>
+      </div>
+      <div class="split">
+        <article class="card accent reveal" style="--accent:#fb7185; --d:.08s">
+          <div class="card-head"><h3>Couverture des écrans</h3><span class="chip rose">docs/integration_matrix.md</span></div>
+          <table class="matrix" aria-label="Matrice d'intégration des écrans M5 avec les API M1, M3 et M4">
+            <thead>
+              <tr><th>Écran / groupe</th><th>M1</th><th>M3</th><th>M4</th><th>Rôle / accès</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Tableau de bord</td><td class="yes">✓</td><td class="no">–</td><td class="yes">✓</td><td>lecture authentifiée</td></tr>
+              <tr><td>Produits · Référentiels</td><td class="yes">✓</td><td class="no">–</td><td class="no">–</td><td>écriture selon rôle</td></tr>
+              <tr><td>Stocks · Mouvements</td><td class="yes">✓</td><td class="no">–</td><td class="no">–</td><td>écriture selon rôle</td></tr>
+              <tr><td>Prévisions</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">–</td><td>lecture via M1</td></tr>
+              <tr><td>Alertes</td><td class="no">–</td><td class="no">–</td><td class="yes">✓</td><td>lecture + changement statut</td></tr>
+              <tr><td>Recommandations</td><td class="no">–</td><td class="no">–</td><td class="yes">✓</td><td>validation / rejet / export</td></tr>
+              <tr><td>Paramètres M4</td><td class="no">–</td><td class="no">–</td><td class="yes">✓</td><td>seuils + recalcul</td></tr>
+              <tr><td>Administration</td><td class="yes">✓</td><td class="no">–</td><td class="no">–</td><td>admin · journal</td></tr>
+            </tbody>
+          </table>
+          <div class="note" style="margin-top:9px"><span><b>Aucune donnée inventée :</b> chaque écran affiche la réponse réelle des API ; les erreurs, chargements et états vides sont gérés côté client.</span></div>
+        </article>
+        <div class="stack">
+          <article class="card accent reveal" style="--accent:#22d3ee; --d:.12s">
+            <h3>Authentification &amp; rôles</h3>
+            <div class="role-row"><code>admin</code><span>Toutes les permissions · utilisateurs · journal</span></div>
+            <div class="role-row"><code>gestionnaire_stock</code><span>Produits, mouvements, référentiels, alertes, recommandations, paramètres</span></div>
+            <div class="role-row"><code>responsable_achats</code><span>Référentiels, alertes, recommandations, paramètres</span></div>
+            <div class="role-row"><code>direction</code><span>Consultation · journal d'activité</span></div>
+          </article>
+          <article class="card accent reveal" style="--accent:#34d399; --d:.16s">
+            <h3>Principes d'intégration</h3>
+            <ul class="clean">
+              <li><b>Jeton unique</b> : le jeton M1 signé avec <span class="mono">SECRET_KEY</span> est accepté par M4.</li>
+              <li><b>Client HTTP centralisé</b> : un seul point d'entrée pour M1, M3 et M4.</li>
+              <li><b>Permissions par rôle</b> vérifiées côté API et reflétées dans l'interface.</li>
+              <li><b>Journalisation</b> des actions sensibles dans <span class="mono">journal_actions</span>.</li>
+              <li><b>Docker</b> : image Streamlit dédiée, healthcheck et variables d'environnement.</li>
+            </ul>
+          </article>
+          <div class="kpi-strip reveal" style="--d:.2s;grid-template-columns:repeat(3,minmax(0,1fr))">
+            <div class="mini-kpi"><b>10</b><span>écrans métier</span></div>
+            <div class="mini-kpi"><b>4</b><span>rôles applicatifs</span></div>
+            <div class="mini-kpi"><b>28</b><span>exigences F1–F28</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 17 — MLOPS & CI/CD -->
+  <section class="slide" id="slide-17" data-title="MLOps, CI/CD et déploiement continu" data-section="Socle collectif · MLOps &amp; CI/CD" style="--accent:#38bdf8">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Socle collectif · MLOps &amp; CI/CD</div>
+        <h2 class="title">Un push sur <span style="color:#22d3ee">testing</span> déclenche tout</h2>
+        <p class="subtitle">Qualité logicielle et déploiement continu sont automatisés : GitHub Actions valide le code sur PostgreSQL réel, Dokploy reconstruit et expose la pile existante.</p>
+      </div>
+      <article class="card diagram-wrap reveal" style="--d:.08s">
+        <svg viewBox="0 0 1160 240" class="diagram" role="img" aria-label="Chaîne CI/CD : push sur testing déclenche GitHub Actions et le webhook Dokploy, qui construit et déploie les services sur trois domaines publics.">
+          <text x="0" y="14" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#22d3ee">CI — GITHUB ACTIONS</text>
+          <!-- row 1 -->
+          <rect x="0" y="22" width="168" height="66" rx="12" fill="rgba(34,211,238,.07)" stroke="rgba(34,211,238,.38)"/>
+          <text x="14" y="45" font-size="12.5" font-weight="700" fill="#e2e8f0">git push testing</text>
+          <text x="14" y="62" font-size="10.5" fill="#94a3b8">branche d'intégration</text>
+          <text x="14" y="78" font-size="10.5" fill="#94a3b8">1 seul déclencheur</text>
+          <line x1="168" y1="55" x2="190" y2="55" stroke="#22d3ee" stroke-width="1.7" marker-end="url(#arr-cyan)"/>
+
+          <rect x="194" y="22" width="196" height="66" rx="12" fill="rgba(52,211,153,.07)" stroke="rgba(52,211,153,.38)"/>
+          <text x="208" y="45" font-size="12.5" font-weight="700" fill="#e2e8f0">GitHub Actions</text>
+          <text x="208" y="62" font-size="10.5" fill="#94a3b8">checkout · Python 3.12</text>
+          <text x="208" y="78" font-size="10.5" fill="#94a3b8">installation des dépendances</text>
+          <line x1="390" y1="55" x2="412" y2="55" stroke="#34d399" stroke-width="1.7" marker-end="url(#arr-emerald)"/>
+
+          <rect x="416" y="22" width="204" height="66" rx="12" fill="rgba(56,189,248,.07)" stroke="rgba(56,189,248,.38)"/>
+          <text x="430" y="45" font-size="12.5" font-weight="700" fill="#e2e8f0">PostgreSQL 16 réel</text>
+          <text x="430" y="62" font-size="10.5" fill="#94a3b8">service :5433</text>
+          <text x="430" y="78" font-size="10.5" fill="#94a3b8">schéma appliqué après checkout</text>
+          <line x1="620" y1="55" x2="642" y2="55" stroke="#38bdf8" stroke-width="1.7" marker-end="url(#arr-sky)"/>
+
+          <rect x="646" y="22" width="190" height="66" rx="12" fill="rgba(167,139,250,.07)" stroke="rgba(167,139,250,.38)"/>
+          <text x="660" y="45" font-size="12.5" font-weight="700" fill="#e2e8f0">ruff + pytest</text>
+          <text x="660" y="62" font-size="10.5" fill="#94a3b8">lint propre</text>
+          <text x="660" y="78" font-size="10.5" fill="#94a3b8">249 tests</text>
+          <line x1="836" y1="55" x2="858" y2="55" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr-violet)"/>
+
+          <rect x="862" y="22" width="298" height="66" rx="12" fill="rgba(52,211,153,.08)" stroke="rgba(52,211,153,.42)"/>
+          <text x="876" y="45" font-size="12.5" font-weight="700" fill="#a7f3d0">CI verte</text>
+          <text x="876" y="62" font-size="10.5" fill="#94a3b8">workflow sur testing / main / develop</text>
+          <text x="876" y="78" font-size="10.5" fill="#94a3b8">feature/** et pull requests</text>
+
+          <!-- CD label -->
+          <text x="0" y="132" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#a78bfa">CD — DOKPLOY (AUTO-DEPLOY)</text>
+          <!-- link push to webhook -->
+          <path d="M84 88 V118 H95 V142" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr-violet)"/>
+          <text x="106" y="122" font-size="9.5" fill="#c4b5fd">push testing</text>
+
+          <!-- row 2 -->
+          <rect x="0" y="150" width="190" height="72" rx="12" fill="rgba(167,139,250,.07)" stroke="rgba(167,139,250,.4)"/>
+          <text x="14" y="175" font-size="12.5" font-weight="700" fill="#e2e8f0">Webhook Dokploy</text>
+          <text x="14" y="192" font-size="10.5" fill="#94a3b8">GitHub App → URL publique</text>
+          <text x="14" y="208" font-size="9.5" fill="#c4b5fd">dokploy.naoufalelouahabi.com</text>
+          <line x1="190" y1="186" x2="212" y2="186" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr-violet)"/>
+
+          <rect x="216" y="150" width="214" height="72" rx="12" fill="rgba(34,211,238,.07)" stroke="rgba(34,211,238,.38)"/>
+          <text x="230" y="175" font-size="12.5" font-weight="700" fill="#e2e8f0">Build images</text>
+          <text x="230" y="192" font-size="10.5" fill="#94a3b8">Compose existant</text>
+          <text x="230" y="208" font-size="10.5" fill="#94a3b8">api · m4 · ui · mlflow · deck</text>
+          <line x1="430" y1="186" x2="452" y2="186" stroke="#22d3ee" stroke-width="1.7" marker-end="url(#arr-cyan)"/>
+
+          <rect x="456" y="150" width="214" height="72" rx="12" fill="rgba(52,211,153,.07)" stroke="rgba(52,211,153,.38)"/>
+          <text x="470" y="175" font-size="12.5" font-weight="700" fill="#e2e8f0">Deploy &amp; healthchecks</text>
+          <text x="470" y="192" font-size="10.5" fill="#94a3b8">docker compose</text>
+          <text x="470" y="208" font-size="10.5" fill="#94a3b8">conteneurs healthy</text>
+          <line x1="670" y1="186" x2="692" y2="186" stroke="#34d399" stroke-width="1.7" marker-end="url(#arr-emerald)"/>
+
+          <rect x="696" y="150" width="464" height="72" rx="12" fill="rgba(56,189,248,.07)" stroke="rgba(56,189,248,.4)"/>
+          <text x="710" y="175" font-size="12.5" font-weight="700" fill="#e2e8f0">3 domaines publics</text>
+          <text x="710" y="192" font-size="10.5" fill="#bae6fd">stock.naoufalelouahabi.com · mlflow.naoufalelouahabi.com</text>
+          <text x="710" y="208" font-size="10.5" fill="#bae6fd">presentation.naoufalelouahabi.com · Cloudflare Tunnel → Traefik</text>
+        </svg>
+      </article>
+      <div class="grid g3">
+        <article class="card accent reveal" style="--accent:#a78bfa; --d:.12s">
+          <h3>Pipeline DVC &amp; trainer</h3>
+          <ul class="clean">
+            <li>5 stages DVC · <span class="mono">params.yaml</span> · archives ZIP déterministes.</li>
+            <li>Service <span class="mono">trainer</span> en profil <span class="mono">training</span> : hors déploiement, lancé manuellement.</li>
+            <li>Image Python 3.12-slim + statsmodels + MLflow 3.19.0.</li>
+          </ul>
+        </article>
+        <article class="card accent reveal" style="--accent:#38bdf8; --d:.16s">
+          <h3>Dokploy &amp; domaines</h3>
+          <ul class="clean">
+            <li>Projet Compose existant <span class="mono">-a8dYd2MPTQDnNCOxk0ww</span> · 9 services.</li>
+            <li>MLflow persistant : volume <span class="mono">mlflow_data</span> (SQLite + artefacts).</li>
+            <li>Présentation nginx intégrée à l'image · pas de bind-mount du repo.</li>
+          </ul>
+        </article>
+        <article class="card accent reveal" style="--accent:#34d399; --d:.2s">
+          <h3>Correctifs d'ingénierie</h3>
+          <ul class="clean">
+            <li><b>CI</b> : schéma PostgreSQL appliqué après checkout (plus de bind-mount bloquant).</li>
+            <li><b>Auto-deploy</b> : webhook GitHub App corrigé vers l'URL publique Dokploy.</li>
+            <li>Résultat vérifié : CI verte + déploiement automatique à chaque push.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 — QUALITÉ & SÉCURITÉ -->
+  <section class="slide" id="slide-18" data-title="Sécurité, qualité et reproductibilité" data-section="Socle collectif · Qualité" style="--accent:#34d399">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Socle collectif · Qualité</div>
+        <h2 class="title">Sécurité, qualité et reproductibilité</h2>
+        <p class="subtitle">Les garde-fous qui rendent la démonstration fiable, auditable et défendable devant un jury.</p>
+      </div>
+      <div class="grid g2">
+        <article class="card pillar accent reveal" style="--accent:#22d3ee; --d:.06s">
+          <div class="pillar-icon">S</div>
+          <h3>Sécurité &amp; accès</h3>
+          <ul class="clean">
+            <li><b>JWT Bearer</b> obligatoire par défaut (<span class="mono">STOCK_REQUIRE_AUTH=true</span>).</li>
+            <li><b>4 rôles</b> et permissions vérifiées sur chaque endpoint d'écriture.</li>
+            <li>Seuls <span class="mono">GET /health</span> et <span class="mono">POST /auth/login</span> sont publics.</li>
+            <li>Secrets et mots de passe en variables d'environnement, jamais dans Git.</li>
+          </ul>
+        </article>
+        <article class="card pillar accent reveal" style="--accent:#38bdf8; --d:.1s">
+          <div class="pillar-icon">DB</div>
+          <h3>Intégrité des données</h3>
+          <ul class="clean">
+            <li><b>PostgreSQL source unique</b> : 13 tables, 10 index, 3 triggers.</li>
+            <li>Stock recalculé automatiquement · mouvements historiques immuables.</li>
+            <li>Import transactionnel avec contrôles bloquants : <b>0 écart</b>, <b>0 stock négatif</b>.</li>
+            <li>M4 persiste alertes, recommandations, seuils et journal.</li>
+          </ul>
+        </article>
+        <article class="card pillar accent reveal" style="--accent:#a78bfa; --d:.14s">
+          <div class="pillar-icon">CI</div>
+          <h3>Tests &amp; intégration continue</h3>
+          <ul class="clean">
+            <li><b>249 tests</b> unitaires et d'intégration · PostgreSQL 16 réel en CI.</li>
+            <li><b>ruff</b> propre sur tout le dépôt à chaque push.</li>
+            <li>Workflow sur <span class="mono">testing</span>, <span class="mono">main</span>, <span class="mono">develop</span>, <span class="mono">feature/**</span> et pull requests.</li>
+            <li>Run CI vérifié vert après chaque lot de modifications.</li>
+          </ul>
+        </article>
+        <article class="card pillar accent reveal" style="--accent:#34d399; --d:.18s">
+          <div class="pillar-icon">R</div>
+          <h3>Reproductibilité &amp; traçabilité</h3>
+          <ul class="clean">
+            <li><b>DVC</b> 5 stages · <span class="mono">params.yaml</span> · archives ZIP déterministes.</li>
+            <li><b>Graine 42</b> pour toutes les données simulées, clairement marquées.</li>
+            <li><b>MLflow</b> : runs parent/enfants, métriques, artefacts, versions, alias champion.</li>
+            <li>Prévisions M3 et décisions M4 persistées et consultables publiquement.</li>
+          </ul>
+        </article>
+      </div>
+      <div class="kpi-strip reveal" style="--d:.22s;grid-template-columns:repeat(5,minmax(0,1fr))">
+        <div class="mini-kpi"><b>249</b><span>tests automatisés</span></div>
+        <div class="mini-kpi"><b>13</b><span>tables PostgreSQL</span></div>
+        <div class="mini-kpi"><b>3</b><span>triggers d'intégrité</span></div>
+        <div class="mini-kpi"><b>1</b><span>source de vérité</span></div>
+        <div class="mini-kpi"><b>3</b><span>domaines publics surveillés</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 19 — PARCOURS PRODUIT -->
+  <section class="slide" id="slide-19" data-title="Le parcours d'un produit : 10002" data-section="Intégration de bout en bout" style="--accent:#22d3ee">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Intégration de bout en bout</div>
+        <h2 class="title">Le parcours d'un produit : <span style="color:#22d3ee">10002</span></h2>
+        <p class="subtitle">Du dataset brut à la décision dans l'interface — chaque étape est automatisée, tracée et vérifiable dans les services publics.</p>
+      </div>
+      <article class="card diagram-wrap reveal" style="--d:.08s">
+        <svg viewBox="0 0 1160 200" class="diagram" role="img" aria-label="Parcours du produit 10002 : dataset, M2, entraînement M3, prévisions, PostgreSQL et M1, puis M4 et M5.">
+          <!-- 1 -->
+          <text x="20" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#34d399">01 · DONNÉE</text>
+          <rect x="8" y="28" width="174" height="162" rx="14" fill="rgba(52,211,153,.06)" stroke="rgba(52,211,153,.35)"/>
+          <text x="20" y="56" font-size="13.5" font-weight="700" fill="#f1f5f9">Dataset</text>
+          <text x="20" y="82" font-size="10.5" fill="#94a3b8">Online Retail II</text>
+          <text x="20" y="101" font-size="10.5" fill="#94a3b8">1 067 371 lignes</text>
+          <text x="20" y="120" font-size="10.5" fill="#94a3b8">5 305 produits</text>
+          <text x="20" y="139" font-size="10.5" fill="#94a3b8">2009-12 → 2011-12</text>
+          <line x1="182" y1="110" x2="197" y2="110" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <!-- 2 -->
+          <text x="213" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#34d399">02 · M2</text>
+          <rect x="201" y="28" width="174" height="162" rx="14" fill="rgba(52,211,153,.06)" stroke="rgba(52,211,153,.35)"/>
+          <text x="213" y="56" font-size="13.5" font-weight="700" fill="#f1f5f9">M2 · Data</text>
+          <text x="213" y="82" font-size="10.5" fill="#94a3b8">Nettoyage + features</text>
+          <text x="213" y="101" font-size="10.5" fill="#94a3b8">1 855 produits</text>
+          <text x="213" y="120" font-size="10.5" fill="#94a3b8">≥ 100 jours de vente</text>
+          <text x="213" y="139" font-size="10.5" fill="#94a3b8">training_data.csv</text>
+          <line x1="375" y1="110" x2="390" y2="110" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <!-- 3 -->
+          <text x="406" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#a78bfa">03 · M3</text>
+          <rect x="394" y="28" width="174" height="162" rx="14" fill="rgba(167,139,250,.06)" stroke="rgba(167,139,250,.35)"/>
+          <text x="406" y="56" font-size="13.5" font-weight="700" fill="#f1f5f9">M3 · Training</text>
+          <text x="406" y="82" font-size="10.5" fill="#94a3b8">9 modèles comparés</text>
+          <text x="406" y="101" font-size="10.5" fill="#94a3b8">Sélection : naive</text>
+          <text x="406" y="120" font-size="10.5" fill="#c4b5fd">Run c2814768…</text>
+          <text x="406" y="139" font-size="10.5" fill="#94a3b8">Champion v1 · MLflow</text>
+          <line x1="568" y1="110" x2="583" y2="110" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <!-- 4 -->
+          <text x="599" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#a78bfa">04 · PRÉVISIONS</text>
+          <rect x="587" y="28" width="174" height="162" rx="14" fill="rgba(167,139,250,.06)" stroke="rgba(167,139,250,.35)"/>
+          <text x="599" y="56" font-size="13.5" font-weight="700" fill="#f1f5f9">Prévisions</text>
+          <text x="599" y="82" font-size="10.5" fill="#94a3b8">30 jours · IC 95 %</text>
+          <text x="599" y="101" font-size="10" fill="#94a3b8">10/12/2011 → 08/01/2012</text>
+          <text x="599" y="120" font-size="10.5" fill="#94a3b8">J1 : 0 · borne sup. 105,3</text>
+          <text x="599" y="139" font-size="10.5" fill="#94a3b8">modèle naive</text>
+          <line x1="761" y1="110" x2="776" y2="110" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <!-- 5 -->
+          <text x="792" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#38bdf8">05 · BASE &amp; API</text>
+          <rect x="780" y="28" width="174" height="162" rx="14" fill="rgba(56,189,248,.06)" stroke="rgba(56,189,248,.35)"/>
+          <text x="792" y="56" font-size="13.5" font-weight="700" fill="#f1f5f9">PostgreSQL + M1</text>
+          <text x="792" y="82" font-size="10.5" fill="#94a3b8">55 650 lignes previsions</text>
+          <text x="792" y="101" font-size="10" fill="#94a3b8">/api/forecasts/10002</text>
+          <text x="792" y="120" font-size="10.5" fill="#94a3b8">date_calcul 27/12/2026</text>
+          <text x="792" y="139" font-size="10.5" fill="#94a3b8">M1 &amp; M4 même base</text>
+          <line x1="954" y1="110" x2="969" y2="110" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <!-- 6 -->
+          <text x="985" y="18" font-size="10" font-weight="700" letter-spacing="1.2" fill="#fbbf24">06 · DÉCISION</text>
+          <rect x="973" y="28" width="174" height="162" rx="14" fill="rgba(251,191,36,.06)" stroke="rgba(251,191,36,.35)"/>
+          <text x="985" y="56" font-size="13.5" font-weight="700" fill="#f1f5f9">M4 → M5</text>
+          <text x="985" y="82" font-size="10.5" fill="#94a3b8">Analyse stock &amp; demande</text>
+          <text x="985" y="101" font-size="10.5" fill="#94a3b8">Alerte / recommandation</text>
+          <text x="985" y="120" font-size="10.5" fill="#94a3b8">Persistée en base</text>
+          <text x="985" y="139" font-size="10.5" fill="#94a3b8">Affichée dans Streamlit</text>
+        </svg>
+      </article>
+      <div class="grid g3">
+        <article class="card accent reveal" style="--accent:#a78bfa; --d:.12s">
+          <h3>Traçabilité MLflow</h3>
+          <p class="small">Run <span class="mono">c28147688639431285e5ff34d557248a</span> · modèle <span class="mono">m3_forecast_10002</span> v1 · alias <b>champion</b> · métriques MAE 0,0 / RMSE 0,0 sur le test final.</p>
+        </article>
+        <article class="card accent reveal" style="--accent:#22d3ee; --d:.16s">
+          <h3>Prévisions servies</h3>
+          <p class="small">30 jours du 10/12/2011 au 08/01/2012 · quantité J1 = 0 · borne supérieure 105,3 · <span class="mono">date_calcul</span> 2026-12-27 19:22:23.</p>
+        </article>
+        <article class="card accent reveal" style="--accent:#34d399; --d:.2s">
+          <h3>Cohérence bout en bout</h3>
+          <p class="small">M1 <span class="mono">/api/forecasts/10002</span> et M4 lisent la même donnée ; les 5 champions ont rafraîchi 150 lignes sans changer les compteurs (55 650 prévisions, 1 855 produits).</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 20 — DÉMO -->
+  <section class="slide" id="slide-20" data-title="Ce que l'on montre en live" data-section="Démonstration" style="--accent:#fb7185">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Démonstration</div>
+        <h2 class="title">Ce que l'on montre en live</h2>
+        <p class="subtitle">Trois services publics, sans installation, accessibles depuis n'importe quel navigateur — avec les données réelles importées.</p>
+      </div>
+      <div class="grid g3">
+        <article class="card demo-card accent reveal" style="--accent:#fb7185; --d:.06s">
+          <div class="card-head"><h3>Application métier</h3><span class="chip rose">M5</span></div>
+          <a class="demo-url" href="https://stock.naoufalelouahabi.com" target="_blank" rel="noopener">stock.naoufalelouahabi.com</a>
+          <ol class="demo-steps">
+            <li>Connexion avec le compte administrateur.</li>
+            <li>Tableau de bord : 4 877 produits, 2,01 M MAD de stock.</li>
+            <li>Produits / Stocks : 177 ruptures, 359 critiques.</li>
+            <li>Prévisions : produit 10002, 30 jours + IC 95 %.</li>
+            <li>Alertes (4 210) et recommandations (1 278) : traitement, export CSV.</li>
+          </ol>
+        </article>
+        <article class="card demo-card accent reveal" style="--accent:#a78bfa; --d:.11s">
+          <div class="card-head"><h3>MLflow &amp; Model Registry</h3><span class="chip violet">M3</span></div>
+          <a class="demo-url" href="https://mlflow.naoufalelouahabi.com" target="_blank" rel="noopener">mlflow.naoufalelouahabi.com</a>
+          <ol class="demo-steps">
+            <li>Expérience <span class="mono">m3-demand-forecasting</span>.</li>
+            <li>Run parent <span class="mono">production-run-20261227</span> + 5 runs enfants.</li>
+            <li>Artefacts et métriques du run.</li>
+            <li>Models → <span class="mono">m3_forecast_10002</span>.</li>
+            <li>Version 1 · alias <b>champion</b>.</li>
+          </ol>
+        </article>
+        <article class="card demo-card accent reveal" style="--accent:#22d3ee; --d:.16s">
+          <div class="card-head"><h3>Présentation interactive</h3><span class="chip cyan">Équipe</span></div>
+          <a class="demo-url" href="https://presentation.naoufalelouahabi.com" target="_blank" rel="noopener">presentation.naoufalelouahabi.com</a>
+          <ol class="demo-steps">
+            <li>Ce deck, 100 % autonome et hors-ligne.</li>
+            <li>Navigation clavier ← →, Espace, Home/End.</li>
+            <li>Touche <b>O</b> : vue d'ensemble des 22 slides.</li>
+            <li>Touche <b>F</b> : plein écran pour la projection.</li>
+            <li>Même thème sombre que l'application.</li>
+          </ol>
+        </article>
+      </div>
+      <article class="card reveal" style="--d:.2s">
+        <div class="card-head"><h3>Déroulé conseillé — 5 minutes</h3><span class="chip amber">live</span></div>
+        <div class="demo-timeline">
+          <div class="demo-slot"><b>0:00 – 1:15</b>Contexte, architecture, chiffres clés</div>
+          <div class="demo-slot"><b>1:15 – 2:45</b>Chaque membre : son module en 15 secondes</div>
+          <div class="demo-slot"><b>2:45 – 4:15</b>Démo UI : prévisions 10002 → alertes → recommandations</div>
+          <div class="demo-slot"><b>4:15 – 5:00</b>MLflow, MLOps, limites et conclusion</div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 21 — LIMITES & PERSPECTIVES -->
+  <section class="slide" id="slide-21" data-title="Limites connues et perspectives" data-section="Honnêteté &amp; suite" style="--accent:#fbbf24">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Honnêteté &amp; suite</div>
+        <h2 class="title">Limites connues et perspectives</h2>
+        <p class="subtitle">Ce qui fonctionne aujourd'hui, ce que nous améliorerons ensuite — une feuille de route réaliste et priorisée.</p>
+      </div>
+      <div class="split">
+        <article class="card accent reveal" style="--accent:#fbbf24; --d:.08s">
+          <h3>Limites connues</h3>
+          <ul class="clean">
+            <li><b>Ventes ≠ demande réelle</b> : les ruptures passées censurent la demande observée.</li>
+            <li><b>Variables exogènes absentes</b> du dataset réel : promo, jours fériés, rupture.</li>
+            <li><b>Séries intermittentes</b> : MAPE/WAPE instables ; le ML reste minoritaire (3,2 %).</li>
+            <li><b>Run MLflow serveur sur 5 produits</b> (<span class="mono">params.yaml</span>) ; le run complet 1 855 produits a été réalisé en local.</li>
+            <li><b>Pas encore de réentraînement planifié</b> ni de monitoring de dérive ; remote DVC local.</li>
+            <li><b>Données simulées</b> (fournisseurs, délais, stock initial, réceptions) clairement marquées synthétiques.</li>
+          </ul>
+        </article>
+        <article class="card accent reveal" style="--accent:#22d3ee; --d:.12s">
+          <h3>Roadmap</h3>
+          <div class="roadmap">
+            <div class="road-item"><b>Planifier le réentraînement et la dérive</b><span>Cron / Dokploy schedule, détection de dérive des séries, alerte sur dégradation des métriques.</span></div>
+            <div class="road-item"><b>Enrichir les features exogènes</b><span>Promotions, jours fériés, ruptures fournisseurs et modèles spécialisés intermittent.</span></div>
+            <div class="road-item"><b>Étendre le registry MLflow</b><span>Promouvoir les 1 855 produits, partager un remote DVC et automatiser la promotion par métriques.</span></div>
+            <div class="road-item"><b>Optimiser la décision</b><span>A/B testing des champions, simulation de scénarios de commande et suivi des coûts.</span></div>
+          </div>
+        </article>
+      </div>
+      <div class="note reveal" style="--d:.16s"><span><b>Ce qui est déjà solide :</b> la chaîne complète est déployée, reproductible, testée, sécurisée et observable — les limites portent sur la qualité de la donnée source et l'industrialisation des réentraînements.</span></div>
+    </div>
+  </section>
+
+  <!-- 22 — CONCLUSION -->
+  <section class="slide" id="slide-22" data-title="Conclusion &amp; questions" data-section="Conclusion" style="--accent:#22d3ee">
+    <div class="slide-inner">
+      <div class="section-head reveal">
+        <div class="kicker">Conclusion · Projet 09</div>
+        <h2 class="title">Une plateforme complète, traçable et prête à démontrer</h2>
+        <p class="subtitle">Cinq modules, une base unique, un pipeline ML reproductible et trois services publics — le tout déployé en continu.</p>
+      </div>
+      <div class="grid g3">
+        <article class="card accent reveal" style="--accent:#22d3ee; --d:.06s">
+          <h3>Complète</h3>
+          <p>De l'ingestion M2 à la décision M4 dans l'interface M5 : les 5 modules couvrent toute la chaîne, sans jeu de démonstration.</p>
+        </article>
+        <article class="card accent reveal" style="--accent:#a78bfa; --d:.1s">
+          <h3>Traçable</h3>
+          <p>DVC, MLflow, alias champion, journal d'actions et PostgreSQL : chaque donnée, modèle et décision est versionné et explicable.</p>
+        </article>
+        <article class="card accent reveal" style="--accent:#34d399; --d:.14s">
+          <h3>Déployée</h3>
+          <p>CI GitHub Actions verte, auto-deploy Dokploy sur push, 249 tests, 3 domaines publics accessibles sans installation.</p>
+        </article>
+      </div>
+      <article class="card closing-panel reveal" style="--d:.18s">
+        <div>
+          <p class="thanks">Merci — Questions ?</p>
+          <p class="small">Stock Manager AI · Projet 09 · Branche <span class="mono">testing</span> · Décembre 2026</p>
+          <div class="cover-links" style="margin-top:10px">
+            <a class="url-pill" href="https://stock.naoufalelouahabi.com" target="_blank" rel="noopener"><span class="dot" style="background:#fb7185"></span>Application</a>
+            <a class="url-pill" href="https://mlflow.naoufalelouahabi.com" target="_blank" rel="noopener"><span class="dot" style="background:#a78bfa"></span>MLflow</a>
+            <a class="url-pill" href="https://presentation.naoufalelouahabi.com" target="_blank" rel="noopener"><span class="dot" style="background:#22d3ee"></span>Présentation</a>
+          </div>
+        </div>
+        <div>
+          <div class="team-row">
+            <div class="team-pill" style="--c:#22d3ee"><span class="avatar sm">OR</span><span><b>Oulmidi Rania</b><small>M1 · Inventory</small></span></div>
+            <div class="team-pill" style="--c:#34d399"><span class="avatar sm">HA</span><span><b>Hariss Anas</b><small>M2 · Data</small></span></div>
+            <div class="team-pill" style="--c:#a78bfa"><span class="avatar sm">AM</span><span><b>Alae Moussa Laachiri</b><small>M3 · Forecasting</small></span></div>
+            <div class="team-pill" style="--c:#fbbf24"><span class="avatar sm">NE</span><span><b>Naoufal El Ouahabi</b><small>M4 · Stock Intelligence</small></span></div>
+            <div class="team-pill" style="--c:#fb7185"><span class="avatar sm">TA</span><span><b>Taha</b><small>M5 · Interface</small></span></div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+</main>
+
+<nav class="bottom-nav" aria-label="Navigation de la présentation">
+  <button class="nav-btn" id="prevBtn" type="button">← Précédent</button>
+  <div class="nav-center">
+    <div class="dots" id="dots" aria-label="Slides"></div>
+    <div class="nav-hint">← → / Espace · Home / End · O plan · F plein écran</div>
+  </div>
+  <button class="nav-btn" id="nextBtn" type="button">Suivant →</button>
+</nav>
+
+<div class="overview" id="overview" role="dialog" aria-modal="true" aria-label="Plan de la présentation">
+  <div class="overview-head">
+    <div>
+      <h2>Plan de la présentation</h2>
+      <p>Cliquez sur une slide pour y accéder · Échap ou O pour fermer</p>
+    </div>
+    <button class="icon-btn" id="overviewClose" type="button">Fermer · Esc</button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+  (function () {
+    "use strict";
+
+    var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+    var total = slides.length;
+    var current = 0;
+    var curEl = document.getElementById("cur");
+    var totalEl = document.getElementById("total");
+    var progressBar = document.getElementById("progressBar");
+    var sectionLabel = document.getElementById("sectionLabel");
+    var dotsEl = document.getElementById("dots");
+    var overview = document.getElementById("overview");
+    var overviewGrid = document.getElementById("overviewGrid");
+    var prevBtn = document.getElementById("prevBtn");
+    var nextBtn = document.getElementById("nextBtn");
+    var overviewBtn = document.getElementById("overviewBtn");
+    var overviewClose = document.getElementById("overviewClose");
+    var fsBtn = document.getElementById("fsBtn");
+
+    function pad(n) { return n < 10 ? "0" + n : String(n); }
+
+    function buildUI() {
+      totalEl.textContent = pad(total);
+      slides.forEach(function (slide, i) {
+        var dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "dot";
+        dot.setAttribute("aria-label", "Aller à la slide " + (i + 1));
+        dot.addEventListener("click", function () { go(i); dot.blur(); });
+        dotsEl.appendChild(dot);
+
+        var card = document.createElement("button");
+        card.type = "button";
+        card.className = "ov-card";
+        var accent = slide.style.getPropertyValue("--accent") || "#22d3ee";
+        card.style.setProperty("--accent", accent);
+        var num = document.createElement("span");
+        num.className = "ov-num";
+        num.textContent = pad(i + 1) + " · " + (slide.dataset.section || "");
+        var title = document.createElement("span");
+        title.className = "ov-title";
+        title.textContent = slide.dataset.title || "";
+        card.appendChild(num);
+        card.appendChild(title);
+        card.addEventListener("click", function () { closeOverview(); go(i); });
+        overviewGrid.appendChild(card);
+      });
+    }
+
+    function go(index) {
+      var next = Math.max(0, Math.min(total - 1, index));
+      current = next;
+      slides.forEach(function (slide, i) {
+        var active = i === current;
+        slide.classList.toggle("active", active);
+        slide.setAttribute("aria-hidden", active ? "false" : "true");
+      });
+      curEl.textContent = pad(current + 1);
+      progressBar.style.width = ((current + 1) / total * 100) + "%";
+      var activeSlide = slides[current];
+      var color = activeSlide.style.getPropertyValue("--accent") || "#22d3ee";
+      sectionLabel.textContent = activeSlide.dataset.section || "";
+      sectionLabel.style.setProperty("--chip-color", color);
+      Array.prototype.forEach.call(dotsEl.children, function (dot, i) {
+        dot.classList.toggle("active", i === current);
+      });
+      Array.prototype.forEach.call(overviewGrid.children, function (card, i) {
+        card.classList.toggle("current", i === current);
+      });
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === total - 1;
+      try {
+        history.replaceState(null, "", "#slide-" + (current + 1));
+      } catch (err) { /* file:// may restrict history */ }
+    }
+
+    function next() { if (current < total - 1) go(current + 1); }
+    function prev() { if (current > 0) go(current - 1); }
+
+    function openOverview() {
+      overview.classList.add("open");
+      overviewBtn.setAttribute("aria-expanded", "true");
+    }
+    function closeOverview() {
+      overview.classList.remove("open");
+      overviewBtn.setAttribute("aria-expanded", "false");
+    }
+    function toggleOverview() {
+      if (overview.classList.contains("open")) closeOverview(); else openOverview();
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(function () {});
+        }
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(function () {});
+      }
+    }
+
+    prevBtn.addEventListener("click", function () { prev(); prevBtn.blur(); });
+    nextBtn.addEventListener("click", function () { next(); nextBtn.blur(); });
+    overviewBtn.addEventListener("click", function () { toggleOverview(); overviewBtn.blur(); });
+    overviewClose.addEventListener("click", function () { closeOverview(); overviewClose.blur(); });
+    fsBtn.addEventListener("click", function () { toggleFullscreen(); fsBtn.blur(); });
+
+    document.addEventListener("keydown", function (event) {
+      var key = event.key;
+      if (key === "Escape") {
+        if (overview.classList.contains("open")) { closeOverview(); event.preventDefault(); }
+        return;
+      }
+      if (key === "o" || key === "O") {
+        event.preventDefault();
+        toggleOverview();
+        return;
+      }
+      if (key === "f" || key === "F") {
+        event.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+      var isNext = key === "ArrowRight" || key === "ArrowDown" || key === "PageDown" || key === " ";
+      var isPrev = key === "ArrowLeft" || key === "ArrowUp" || key === "PageUp";
+      if (isNext || isPrev || key === "Home" || key === "End") {
+        event.preventDefault();
+        if (overview.classList.contains("open")) closeOverview();
+        if (key === "Home") go(0);
+        else if (key === "End") go(total - 1);
+        else if (isNext) next();
+        else prev();
+      }
+    });
+
+    // Swipe tactile / trackpad horizontal
+    var pointerStartX = null;
+    var pointerStartY = null;
+    document.getElementById("deck").addEventListener("pointerdown", function (event) {
+      if (event.target.closest("button, a, input, textarea, select")) return;
+      pointerStartX = event.clientX;
+      pointerStartY = event.clientY;
+    });
+    document.getElementById("deck").addEventListener("pointerup", function (event) {
+      if (pointerStartX === null) return;
+      var dx = event.clientX - pointerStartX;
+      var dy = event.clientY - pointerStartY;
+      pointerStartX = null;
+      pointerStartY = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) next(); else prev();
+      }
+    });
+
+    window.addEventListener("hashchange", function () {
+      var match = window.location.hash.match(/slide-(\d+)/);
+      if (match) {
+        var idx = parseInt(match[1], 10) - 1;
+        if (!isNaN(idx) && idx >= 0 && idx < total && idx !== current) go(idx);
+      }
+    });
+
+    buildUI();
+    var initial = 0;
+    var initialMatch = window.location.hash.match(/(?:slide-)?(\d+)/);
+    if (initialMatch) {
+      var parsed = parseInt(initialMatch[1], 10) - 1;
+      if (!isNaN(parsed) && parsed >= 0 && parsed < total) initial = parsed;
+    }
+    go(initial);
+  })();
+</script>
 </body>
 </html>
