@@ -79,7 +79,7 @@ docker compose up -d --build
 
 Le service `importer` importe d'abord `./dataset` et `./results` dans
 PostgreSQL ; `api` et `m4` démarrent ensuite. Le conteneur `ui` contacte
-`http://api:8000` et `http://m4:8001` et expose Streamlit sur
+`http://stock_api:8000` et `http://stock_m4:8001` et expose Streamlit sur
 `http://localhost:8501`. Vérification :
 `curl http://localhost:8501/_stcore/health`.
 

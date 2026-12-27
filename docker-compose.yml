@@ -97,8 +97,8 @@ services:
     container_name: stock_ui
     restart: unless-stopped
     environment:
-      STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://api:8000}
-      M4_API_URL: ${DOCKER_M4_API_URL:-http://m4:8001}
+      STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://stock_api:8000}
+      M4_API_URL: ${DOCKER_M4_API_URL:-http://stock_m4:8001}
       STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
       API_TIMEOUT_SECONDS: ${API_TIMEOUT_SECONDS:-15}
     ports:
