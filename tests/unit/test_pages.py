@@ -156,10 +156,21 @@ def test_stocks_filters_state():
     assert list(at.dataframe[0].value["reference"]) == ["10002"]
 
 
+RETRAIN_DISABLED = {
+    "enabled": False,
+    "reason": "ML_RETRAIN_ENABLED=false",
+    "status": "never",
+    "max_products": 5,
+}
+
+
 def test_previsions_reports_unimplemented_m3_route():
-    with patch(
-        "services.api_client.generate_forecasts",
-        side_effect=ApiError("API (501) : Not implemented"),
+    with (
+        patch(
+            "services.api_client.generate_forecasts",
+            side_effect=ApiError("API (501) : Not implemented"),
+        ),
+        patch("services.api_client.get_ml_retrain_status", return_value=RETRAIN_DISABLED),
     ):
         at = AppTest.from_file(PREVISIONS, default_timeout=15)
         at.run()
@@ -187,7 +198,10 @@ def test_previsions_displays_forecast_when_m3_available():
         ],
         "errors": [],
     }
-    with patch("services.api_client.generate_forecasts", return_value=response):
+    with (
+        patch("services.api_client.generate_forecasts", return_value=response),
+        patch("services.api_client.get_ml_retrain_status", return_value=RETRAIN_DISABLED),
+    ):
         at = AppTest.from_file(PREVISIONS, default_timeout=15)
         at.run()
         button(at, "Afficher la prévision").click().run()
@@ -195,6 +209,51 @@ def test_previsions_displays_forecast_when_m3_available():
     assert not at.exception
     assert any("Holt-Winters" in item.value for item in at.caption)
     assert len(at.dataframe) == 1
+
+
+def test_previsions_admin_can_trigger_retrain():
+    status = {
+        "enabled": True,
+        "reason": None,
+        "status": "never",
+        "max_products": 5,
+        "run_name": None,
+        "mlflow_url": "https://mlflow.naoufalelouahabi.com",
+    }
+    with (
+        patch("services.api_client.get_ml_retrain_status", return_value=status),
+        patch(
+            "services.api_client.start_ml_retrain",
+            return_value={"run_name": "app-retrain-test", "status": "running"},
+        ) as start_retrain,
+    ):
+        at = AppTest.from_file(PREVISIONS, default_timeout=15)
+        at.run()
+        button(at, "Lancer un réentraînement M3").click().run()
+
+    assert not at.exception
+    start_retrain.assert_called_once_with()
+    assert any("Réentraînement lancé" in item.value for item in at.success)
+
+
+def test_previsions_retrain_running_shows_refresh_action():
+    status = {
+        "enabled": True,
+        "reason": None,
+        "status": "running",
+        "max_products": 5,
+        "run_name": "app-retrain-test",
+        "started_at": "2026-12-27T20:00:00",
+        "elapsed_seconds": 42.0,
+        "mlflow_url": "https://mlflow.naoufalelouahabi.com",
+    }
+    with patch("services.api_client.get_ml_retrain_status", return_value=status):
+        at = AppTest.from_file(PREVISIONS, default_timeout=15)
+        at.run()
+
+    assert not at.exception
+    assert any("en cours" in item.value for item in at.info)
+    assert any(item.label == "Actualiser l'état" for item in at.button)
 
 
 def test_alertes_displays_alerts_without_demo_warning():

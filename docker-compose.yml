@@ -62,6 +62,16 @@ services:
       FORECAST_RESULTS_DIR: /app/results
       SECRET_KEY: ${SECRET_KEY:?Definissez SECRET_KEY dans .env}
       STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
+      ML_RETRAIN_ENABLED: ${ML_RETRAIN_ENABLED:-false}
+      ML_RETRAIN_IMAGE: ${ML_RETRAIN_IMAGE:-stock_trainer:local}
+      ML_RETRAIN_NETWORK: ${ML_RETRAIN_NETWORK:-stock-manager-ai_default}
+      ML_RETRAIN_DATASET_HOST: ${ML_RETRAIN_DATASET_HOST:-./dataset}
+      ML_RETRAIN_OUTPUT_HOST: ${ML_RETRAIN_OUTPUT_HOST:-./ml_output}
+      ML_RETRAIN_TRACKING_URI: http://stock_mlflow:5000
+      ML_RETRAIN_DOCKER_SOCKET: /var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./results:/app/results
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:

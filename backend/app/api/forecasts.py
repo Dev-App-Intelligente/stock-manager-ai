@@ -1,9 +1,11 @@
 """Routes FastAPI du module M3 (Forecasting) branchées sur les résultats M3."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
 
-from app.api.auth import utilisateur_optionnel
+from app.api.auth import require_permission, utilisateur_optionnel
+from app.database.session import get_db
 from app.models.inventory import Utilisateur
 from app.schemas.forecast import (
     ForecastGenerateRequest,
@@ -11,7 +13,7 @@ from app.schemas.forecast import (
     ForecastMetrics,
     ProductForecast,
 )
-from app.services import forecast_service
+from app.services import forecast_service, ml_retrain_service
 
 router = APIRouter(prefix="/api/forecasts", tags=["forecasts"])
 
@@ -51,6 +53,36 @@ def get_forecast_metrics(
 ) -> list[ForecastMetrics]:
     metrics = _service_call(forecast_service.list_metrics, product_id)
     return [ForecastMetrics.model_validate(item) for item in metrics]
+
+
+@router.post("/retrain", status_code=status.HTTP_202_ACCEPTED)
+def retrain_models(
+    utilisateur: Utilisateur | None = Depends(require_permission("manage_models")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Lance un réentraînement M3 en arrière-plan (admin uniquement)."""
+    try:
+        return ml_retrain_service.start_retrain(
+            db=db,
+            user_id=utilisateur.id if utilisateur is not None else None,
+        )
+    except ml_retrain_service.RetrainBusyError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ml_retrain_service.RetrainUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except ml_retrain_service.RetrainError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+
+@router.get("/retrain/status")
+def retrain_status(
+    _utilisateur: Utilisateur | None = Depends(require_permission("manage_models")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Retourne l'état du dernier réentraînement et applique ses résultats."""
+    return ml_retrain_service.get_status(db=db)
 
 
 # IMPORTANT : cette route doit être déclarée APRÈS /metrics

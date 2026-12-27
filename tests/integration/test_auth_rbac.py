@@ -152,3 +152,42 @@ def test_rbac_permissions_and_audit_identity(client, db_session, monkeypatch):
     )
     assert entry.status_code == 201
     assert entry.json()["id_utilisateur"] == users["direction"].id
+
+
+def test_rbac_retrain_endpoints_admin_only(client, db_session, monkeypatch):
+    from app.services import ml_retrain_service
+
+    monkeypatch.setenv("STOCK_REQUIRE_AUTH", "true")
+    users, tokens = _creer_utilisateurs(db_session)
+    started = []
+    monkeypatch.setattr(
+        ml_retrain_service,
+        "start_retrain",
+        lambda **kwargs: started.append(kwargs)
+        or {"status": "running", "run_name": "app-retrain-test"},
+    )
+    monkeypatch.setattr(
+        ml_retrain_service,
+        "get_status",
+        lambda **kwargs: {"enabled": True, "status": "never"},
+    )
+
+    assert client.post("/api/forecasts/retrain").status_code == 401
+    assert client.post("/api/forecasts/retrain", headers=tokens["direction"]).status_code == 403
+    assert (
+        client.post("/api/forecasts/retrain", headers=tokens["gestionnaire_stock"]).status_code
+        == 403
+    )
+    response = client.post("/api/forecasts/retrain", headers=tokens["admin"])
+    assert response.status_code == 202
+    assert response.json()["run_name"] == "app-retrain-test"
+    assert started[0]["user_id"] == users["admin"].id
+
+    assert client.get("/api/forecasts/retrain/status").status_code == 401
+    assert (
+        client.get("/api/forecasts/retrain/status", headers=tokens["direction"]).status_code
+        == 403
+    )
+    status_response = client.get("/api/forecasts/retrain/status", headers=tokens["admin"])
+    assert status_response.status_code == 200
+    assert status_response.json()["status"] == "never"

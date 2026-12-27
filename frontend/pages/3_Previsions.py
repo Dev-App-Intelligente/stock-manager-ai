@@ -6,15 +6,20 @@ from services.api_client import (
     ApiError,
     generate_forecasts,
     get_forecast_metrics,
+    get_ml_retrain_status,
+    start_ml_retrain,
 )
 from services.ui import (
     apply_theme,
+    can,
     ensure_authenticated,
+    format_datetime,
     format_number,
     log_action,
     page_header,
     panel_title,
     render_sidebar,
+    set_flash,
     show_flash,
 )
 
@@ -180,3 +185,141 @@ if metrics is not None:
             }
         )
         st.dataframe(metrics_df, width="stretch", hide_index=True)
+
+# ---------------------------------------------------------------------------
+# Réentraînement M3 (admin) : déclenche le pipeline dans un conteneur trainer
+# ---------------------------------------------------------------------------
+st.divider()
+st.markdown('<div class="panel-title">Réentraînement des modèles M3</div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="panel-subtitle">Relance le pipeline M3 (entraînement, MLflow, alias champion, '
+    "prévisions) sur les produits champions, puis applique automatiquement les nouveaux "
+    "résultats aux prévisions de l'application.</div>",
+    unsafe_allow_html=True,
+)
+
+if not can("manage_models"):
+    st.info("Le réentraînement des modèles est réservé aux administrateurs.")
+else:
+    retrain_status = None
+    retrain_error = None
+    try:
+        retrain_status = get_ml_retrain_status()
+    except ApiError as exc:
+        retrain_error = str(exc)
+
+    if retrain_error:
+        st.error(retrain_error)
+    elif retrain_status is not None:
+        enabled = bool(retrain_status.get("enabled"))
+        status_value = str(retrain_status.get("status") or "never")
+        status_labels = {
+            "never": "Aucun run",
+            "running": "En cours",
+            "succeeded": "Terminé",
+            "failed": "Échec",
+            "apply_failed": "Échec d'application",
+        }
+        status_label = status_labels.get(status_value, status_value)
+
+        if not enabled:
+            st.info("Le réentraînement n'est pas disponible sur ce déploiement.")
+            if retrain_status.get("reason"):
+                st.caption(f"Raison : {retrain_status.get('reason')}")
+        else:
+            status_cols = st.columns(4)
+            status_cols[0].metric("État du réentraînement", status_label)
+            status_cols[1].metric(
+                "Produits ciblés",
+                f"{format_number(retrain_status.get('max_products', 0))}",
+            )
+            elapsed = retrain_status.get("elapsed_seconds")
+            status_cols[2].metric(
+                "Durée",
+                f"{format_number(elapsed, 0)} s" if isinstance(elapsed, (int, float)) else "—",
+            )
+            status_cols[3].metric(
+                "Dernier run MLflow",
+                str(retrain_status.get("run_name") or "—"),
+            )
+
+            if status_value == "running":
+                started_at = format_datetime(retrain_status.get("started_at"))
+                detail = f" depuis {started_at}" if started_at else ""
+                st.info(
+                    f"Réentraînement en cours{detail}. Le pipeline dure environ 2 minutes ; "
+                    "actualisez l'état pour suivre son avancement."
+                )
+                if st.button("Actualiser l'état", key="refresh_retrain_status"):
+                    st.rerun()
+            else:
+                if st.button(
+                    "Lancer un réentraînement M3",
+                    type="primary",
+                    key="start_retrain",
+                ):
+                    try:
+                        started = start_ml_retrain()
+                        run_name = started.get("run_name") or "réentraînement M3"
+                        set_flash(
+                            f"Réentraînement lancé ({run_name}). "
+                            "Cliquez sur « Actualiser l'état » dans environ 2 minutes."
+                        )
+                        st.rerun()
+                    except ApiError as exc:
+                        st.error(str(exc))
+
+                if status_value == "succeeded":
+                    applied = bool(retrain_status.get("applied"))
+                    apply_report = retrain_status.get("apply") or {}
+                    if applied:
+                        products = apply_report.get("products") or []
+                        st.success(
+                            "Réentraînement terminé et appliqué : "
+                            f"{len(products)} produit(s), "
+                            f"{format_number(apply_report.get('previsions_rows', 0))} prévisions "
+                            f"et {format_number(apply_report.get('evaluations_rows', 0))} "
+                            "évaluations mises à jour. Recliquez sur « Afficher la prévision » "
+                            "pour voir les nouvelles valeurs ; M4 se recale à la prochaine consultation."
+                        )
+                    else:
+                        st.info("Réentraînement terminé ; application des résultats en cours.")
+                elif status_value == "failed":
+                    st.error(
+                        "Le réentraînement a échoué"
+                        + (
+                            f" (code {retrain_status.get('exit_code')})."
+                            if retrain_status.get("exit_code") is not None
+                            else "."
+                        )
+                    )
+                elif status_value == "apply_failed":
+                    st.error(
+                        "Le réentraînement a réussi mais l'application des résultats a échoué : "
+                        f"{retrain_status.get('apply_error') or 'erreur inconnue'}"
+                    )
+
+                if status_value == "never":
+                    st.caption(
+                        "Aucun réentraînement lancé depuis ce déploiement. "
+                        "Les nouveaux modèles sont enregistrés dans MLflow avec l'alias champion."
+                    )
+                if status_value in {"succeeded", "failed", "apply_failed"}:
+                    finished_at = format_datetime(retrain_status.get("finished_at"))
+                    mlflow_url = retrain_status.get("mlflow_url")
+                    meta_parts = []
+                    if finished_at:
+                        meta_parts.append(f"terminé le {finished_at}")
+                    if retrain_status.get("container_name"):
+                        meta_parts.append(f"conteneur {retrain_status.get('container_name')}")
+                    if meta_parts:
+                        st.caption(" · ".join(meta_parts))
+                    if mlflow_url:
+                        st.markdown(f"[Ouvrir MLflow — runs et alias champion]({mlflow_url})")
+                    logs_tail = str(retrain_status.get("logs_tail") or "").strip()
+                    if logs_tail:
+                        with st.expander(
+                            "Journal du réentraînement",
+                            expanded=status_value in {"failed", "apply_failed"},
+                        ):
+                            st.code(logs_tail, language="text")

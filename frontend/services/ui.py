@@ -93,6 +93,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "manage_recommendations",
         "manage_settings",
         "manage_users",
+        "manage_models",
         "view_journal",
     },
     "gestionnaire_stock": {

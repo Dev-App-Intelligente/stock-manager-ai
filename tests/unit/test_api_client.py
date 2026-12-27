@@ -120,6 +120,25 @@ def test_get_forecast_metrics_without_product_filter():
     )
 
 
+def test_start_ml_retrain_posts_to_admin_route():
+    with patch.object(api_client.requests, "post", return_value=FakeResponse(payload={"status": "running"})) as post:
+        assert api_client.start_ml_retrain() == {"status": "running"}
+
+    post.assert_called_once_with(
+        "http://m1.test/api/forecasts/retrain",
+        json={},
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+
+def test_get_ml_retrain_status_rejects_non_object():
+    with (
+        patch.object(api_client.requests, "get", return_value=FakeResponse(payload=[])),
+        pytest.raises(api_client.ApiError, match="état du réentraînement"),
+    ):
+        api_client.get_ml_retrain_status()
+
+
 def test_forecast_501_is_reported_as_api_error():
     """M3 n'est pas encore implémenté : le client doit remonter l'erreur, pas inventer de données."""
     response = FakeResponse(status_code=501, payload={"detail": "Not implemented"})

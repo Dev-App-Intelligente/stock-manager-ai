@@ -478,6 +478,19 @@ def get_forecast_metrics(product_id: str | None = None) -> list[dict[str, Any]]:
     return result
 
 
+def start_ml_retrain() -> dict[str, Any]:
+    """Déclenche un réentraînement M3 côté serveur (admin uniquement)."""
+    return _post("/api/forecasts/retrain", {})
+
+
+def get_ml_retrain_status() -> dict[str, Any]:
+    """Retourne l'état du dernier réentraînement M3."""
+    result = _get("/api/forecasts/retrain/status")
+    if not isinstance(result, dict):
+        raise ApiError("Format inattendu reçu pour l'état du réentraînement.")
+    return result
+
+
 # ---------------------------------------------------------------------------
 # M4 : Stock Intelligence
 # ---------------------------------------------------------------------------
