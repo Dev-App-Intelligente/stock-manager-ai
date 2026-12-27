@@ -13,8 +13,11 @@ venv/
 .coverage
 htmlcov/
 
-# Environnement
+# Configuration et secrets locaux
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
 
 # IDE
 .vscode/

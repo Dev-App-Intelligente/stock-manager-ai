@@ -1,3 +1,5 @@
+name: stock-manager-ai
+
 services:
   db:
     image: postgres:16
@@ -31,6 +33,19 @@ services:
       - "5050:80"
     depends_on:
       - db
+
+  ui:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    environment:
+      STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://host.docker.internal:8000}
+      M4_API_URL: ${DOCKER_M4_API_URL:-http://host.docker.internal:8001}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
 
 volumes:
   pgdata:

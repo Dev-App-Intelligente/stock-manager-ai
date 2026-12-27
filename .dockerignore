@@ -1,0 +1,16 @@
+.git
+.gitignore
+.venv
+.env
+.pytest_cache
+**/__pycache__
+*.py[cod]
+*.zip
+*.docx
+*.log
+tests
+docs
+README.md
+pytest.ini
+requirements-dev.txt
+docker-compose.yml
