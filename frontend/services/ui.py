@@ -245,7 +245,11 @@ def options_with_labels(
 # Authentification et rôles (F27)
 # ---------------------------------------------------------------------------
 def auth_required() -> bool:
-    return _truthy_env("STOCK_REQUIRE_AUTH")
+    """Authentification obligatoire par défaut (désactivable via STOCK_REQUIRE_AUTH=false)."""
+    value = os.getenv("STOCK_REQUIRE_AUTH")
+    if value is None or not value.strip():
+        return True
+    return value.strip().lower() in {"1", "true", "oui", "yes", "on"}
 
 
 def current_user() -> dict[str, Any] | None:
@@ -290,7 +294,7 @@ def _render_login_form() -> None:
         st.markdown("### Connexion")
         st.caption("Accédez à la plateforme avec votre compte utilisateur.")
         with st.form("login_form"):
-            email = st.text_input("Email", placeholder="admin@stock.local", key="login_email")
+            email = st.text_input("Email", placeholder="nom@entreprise.com", key="login_email")
             password = st.text_input("Mot de passe", type="password", key="login_password")
             submitted = st.form_submit_button("Se connecter", type="primary", width="stretch")
         if submitted:
@@ -305,15 +309,13 @@ def _render_login_form() -> None:
                     st.rerun()
                 except ApiError as exc:
                     st.error(str(exc))
-        st.caption("Comptes de démonstration (mot de passe : admin123) : admin@stock.local, "
-                   "gestionnaire@stock.local, achats@stock.local, direction@stock.local")
 
 
 def ensure_authenticated() -> None:
-    """Contrôle l'authentification lorsque STOCK_REQUIRE_AUTH est activé.
+    """Exige une session authentifiée sauf si STOCK_REQUIRE_AUTH=false.
 
-    Par défaut l'application reste accessible sans connexion (mode local /
-    démonstration) pour ne pas bloquer le développement et les tests.
+    Les comptes sont créés dans PostgreSQL (bootstrap admin ou administration) :
+    aucun compte ni mot de passe par défaut n'est fourni par l'application.
     """
     if not auth_required():
         api_client.set_auth_token(None)

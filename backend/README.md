@@ -17,8 +17,20 @@ Le fichier `.env` à la racine du projet doit contenir :
 
 ```
 DATABASE_URL=postgresql://stock_user:VOTRE_MOT_DE_PASSE@localhost:5433/stock_db
-SECRET_KEY=une_cle_secrete
+SECRET_KEY=une_cle_aleatoire_longue
+STOCK_REQUIRE_AUTH=true
 ```
+
+`SECRET_KEY` est obligatoire (aucune valeur par défaut). Après le premier
+démarrage de PostgreSQL, injecter les données réelles et créer le premier
+administrateur :
+
+```bash
+python scripts/import_dataset.py --dataset-dir dataset --results-dir results --apply --if-empty
+```
+
+Si `ADMIN_PASSWORD` est vide, un mot de passe aléatoire est généré et affiché
+une seule fois par le script.
 
 Le conteneur Docker `stock_db` publie PostgreSQL sur le port **5433** de l'hôte
 (`5433:5432` dans `docker-compose.yml`), pour éviter un conflit avec une
@@ -93,10 +105,25 @@ Les routes lisent `results/metrics.csv` et `results/previsions_m4.csv`
 
 Rôles disponibles : `admin`, `gestionnaire_stock`, `responsable_achats`,
 `direction`. Les mots de passe sont hachés en bcrypt ; les jetons sont signés
-avec `SECRET_KEY` (durée `TOKEN_TTL_SECONDS`, 12 h par défaut).
+avec `SECRET_KEY` (durée `TOKEN_TTL_SECONDS`, 12 h par défaut). Aucun compte
+ni mot de passe par défaut n'est fourni : le premier administrateur est créé
+par `scripts/import_dataset.py` (ou par le service `importer` en Docker).
 
-Comptes de démonstration (`admin123`) : `admin@stock.local`,
-`gestionnaire@stock.local`, `achats@stock.local`, `direction@stock.local`.
+L'authentification est obligatoire par défaut (`STOCK_REQUIRE_AUTH=true`) :
+seuls `GET /health` et `POST /auth/login` restent publics. Les lectures
+exigent un jeton valide et les écritures vérifient la permission du rôle :
+
+| Permission | admin | gestionnaire_stock | responsable_achats | direction |
+|---|---|---|---|---|
+| `manage_products` | oui | oui | non | non |
+| `manage_movements` | oui | oui | non | non |
+| `manage_referentiels` | oui | oui | oui | non |
+| `manage_users` | oui | non | non | non |
+| `view_journal` | oui | non | non | oui |
+| `manage_alerts`, `manage_recommendations`, `manage_settings` (M4) | oui | oui | oui | non |
+
+Les mouvements et entrées de journal enregistrent toujours l'utilisateur du
+jeton, jamais un identifiant fourni dans le corps de la requête.
 
 ## Règles de gestion
 

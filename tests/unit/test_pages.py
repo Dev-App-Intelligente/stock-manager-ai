@@ -165,7 +165,7 @@ def test_previsions_reports_unimplemented_m3_route():
     ):
         at = AppTest.from_file(PREVISIONS, default_timeout=15)
         at.run()
-        button(at, "Générer la prévision").click().run()
+        button(at, "Afficher la prévision").click().run()
 
     assert not at.exception
     assert any("501" in item.value for item in at.error)
@@ -192,7 +192,7 @@ def test_previsions_displays_forecast_when_m3_available():
     with patch("services.api_client.generate_forecasts", return_value=response):
         at = AppTest.from_file(PREVISIONS, default_timeout=15)
         at.run()
-        button(at, "Générer la prévision").click().run()
+        button(at, "Afficher la prévision").click().run()
 
     assert not at.exception
     assert any("Holt-Winters" in item.value for item in at.caption)
@@ -404,7 +404,7 @@ SETTINGS = {
 M4_HEALTH = {
     "status": "ok",
     "module": "stock-intelligence",
-    "source": "sample",
+    "source": "postgresql",
     "as_of": "2026-12-14",
     "products": 10,
     "forecasts": 20,
@@ -420,7 +420,7 @@ def test_parametres_displays_and_saves_thresholds():
         patch("services.api_client.log_action", return_value={}),
     ):
         at = run_page(PARAMETRES)
-        assert any(metric.label == "Source de données" and metric.value == "Jeu de démonstration M4" for metric in at.metric)
+        assert any(metric.label == "Source de données" and metric.value == "PostgreSQL" for metric in at.metric)
         button(at, "Enregistrer et recalculer").click().run()
 
     assert not at.exception
@@ -546,11 +546,11 @@ def test_login_required_when_auth_enabled(monkeypatch):
             assert not at.exception
             assert not at.dataframe
             by_key(at.text_input, "login_email").input("admin@stock.local")
-            by_key(at.text_input, "login_password").input("admin123")
+            by_key(at.text_input, "login_password").input("motdepasse-test")
             button(at, "Se connecter").click().run()
             assert not at.exception
             assert any(metric.label == "Alertes affichées" and metric.value == "1" for metric in at.metric)
 
-        login.assert_called_once_with("admin@stock.local", "admin123")
+        login.assert_called_once_with("admin@stock.local", "motdepasse-test")
     finally:
         api_client.set_auth_token(None)

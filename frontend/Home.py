@@ -187,8 +187,10 @@ if m4_kpis:
         format_money(m4_kpis.get("pending_order_value", 0)),
     )
     source = (m4_health or {}).get("source", "inconnue")
+    source_labels = {"postgresql": "PostgreSQL"}
+    source_label = source_labels.get(str(source), str(source))
     as_of = (m4_health or {}).get("as_of")
-    caption = f"Moteur Stock Intelligence : source `{source}`"
+    caption = f"Moteur Stock Intelligence : source `{source_label}`"
     if as_of:
         caption += f" — situation au {as_of}"
     if m4_health and m4_health.get("products") is not None:

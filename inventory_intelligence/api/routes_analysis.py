@@ -9,9 +9,9 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
 
+from inventory_intelligence.api.auth import AuthUser, get_current_user, require_permission
 from inventory_intelligence.api.deps import get_engine
 from inventory_intelligence.api.requests import RunRequest, ThresholdsUpdate
-from inventory_intelligence.config import Thresholds
 from inventory_intelligence.engine import StockIntelligenceEngine
 from inventory_intelligence.schemas import Kpis, ProductAnalysis, RunResult, StockStatus
 
@@ -19,27 +19,29 @@ router = APIRouter(prefix="/api/v1/stock-intelligence", tags=["Stock Intelligenc
 
 
 @router.get("/kpis", response_model=Kpis, summary="Indicateurs du tableau de bord")
-def get_kpis(engine: StockIntelligenceEngine = Depends(get_engine)) -> Kpis:
+def get_kpis(
+    _user: AuthUser | None = Depends(get_current_user),
+    engine: StockIntelligenceEngine = Depends(get_engine),
+) -> Kpis:
     return engine.kpis()
 
 
 @router.get("/settings", summary="Seuils d'alerte et paramètres du moteur")
-def get_settings(engine: StockIntelligenceEngine = Depends(get_engine)) -> dict:
+def get_settings(
+    _user: AuthUser | None = Depends(get_current_user),
+    engine: StockIntelligenceEngine = Depends(get_engine),
+) -> dict:
     return asdict(engine.thresholds)
 
 
 @router.put("/settings", summary="Modifier les seuils d'alerte (F26) et recalculer")
 def update_settings(
     payload: ThresholdsUpdate,
+    user: AuthUser | None = Depends(require_permission("manage_settings")),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> dict:
-    current = asdict(engine.thresholds)
     changes = payload.model_dump(exclude_none=True)
-    current.update(changes)
-    engine.thresholds = Thresholds.from_overrides(**current)
-    as_of = engine.kpis().as_of
-    engine.run(as_of=as_of)
-    return asdict(engine.thresholds)
+    return engine.update_thresholds(changes, user_id=user.id if user else None)
 
 
 @router.get(
@@ -51,6 +53,7 @@ def list_analyses(
     status: StockStatus | None = Query(default=None),
     category: str | None = Query(default=None),
     supplier_id: str | None = Query(default=None),
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> list[ProductAnalysis]:
     analyses = engine.analyses(status=status)
@@ -68,6 +71,7 @@ def list_analyses(
 )
 def get_analysis(
     product_id: str,
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> ProductAnalysis:
     return engine.get_analysis(product_id)
@@ -80,6 +84,18 @@ def get_analysis(
 )
 def run_engine(
     payload: RunRequest | None = None,
+    user: AuthUser | None = Depends(require_permission("manage_settings")),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> RunResult:
-    return engine.run(as_of=payload.as_of if payload else None)
+    result = engine.run(as_of=payload.as_of if payload else None)
+    engine.log_action(
+        user.id if user else None,
+        "RECALCUL_MOTEUR_M4",
+        "moteur",
+        {
+            "analyses": len(result.analyses),
+            "alertes": len(result.alerts),
+            "recommandations": len(result.recommendations),
+        },
+    )
+    return result

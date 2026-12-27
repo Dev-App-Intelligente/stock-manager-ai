@@ -69,8 +69,8 @@ except ApiError as exc:
 
 if m4_health:
     source_label = {
+        "postgresql": "PostgreSQL",
         "dataset_m2": "Dataset réel M2",
-        "sample": "Jeu de démonstration M4",
     }.get(str(m4_health.get("source")), str(m4_health.get("source")))
     info_cols = st.columns(4)
     info_cols[0].metric("Source de données", source_label)

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 
+from inventory_intelligence.api.auth import AuthUser, get_current_user, require_permission
 from inventory_intelligence.api.deps import get_engine
 from inventory_intelligence.api.requests import AlertStatusUpdate
 from inventory_intelligence.engine import StockIntelligenceEngine
@@ -23,6 +24,7 @@ def list_alerts(
     product_id: str | None = Query(default=None),
     supplier_id: str | None = Query(default=None),
     include_resolved: bool = Query(default=False),
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> list[Alert]:
     return engine.list_alerts(
@@ -38,6 +40,7 @@ def list_alerts(
 @router.get("/{alert_id}", response_model=Alert, summary="Detail d'une alerte")
 def get_alert(
     alert_id: str,
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> Alert:
     return engine.get_alert(alert_id)
@@ -51,6 +54,12 @@ def get_alert(
 def update_alert_status(
     alert_id: str,
     payload: AlertStatusUpdate,
+    user: AuthUser | None = Depends(require_permission("manage_alerts")),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> Alert:
-    return engine.set_alert_status(alert_id, payload.status, payload.comment)
+    return engine.set_alert_status(
+        alert_id,
+        payload.status,
+        payload.comment,
+        user_id=user.id if user else None,
+    )

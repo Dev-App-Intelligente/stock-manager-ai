@@ -40,7 +40,7 @@ page_header(
 show_flash()
 
 try:
-    products = get_products(limit=500)
+    products = get_products(all_pages=True)
 except ApiError as exc:
     products = []
     st.warning(f"Liste des produits indisponible : {exc}")

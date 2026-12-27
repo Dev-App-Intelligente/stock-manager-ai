@@ -1,16 +1,30 @@
 # API - Stock Intelligence (M4)
 
-Base URL en developpement : `http://127.0.0.1:8000`
-Documentation interactive : `/docs` (Swagger) et `/redoc`.
+Base URL en développement : `http://127.0.0.1:8001` (service autonome) ou
+`http://m4:8001` dans Docker. Documentation interactive : `/docs` (Swagger)
+et `/redoc`.
 
 Toutes les dates sont au format ISO `AAAA-MM-JJ` ; les montants sont exprimés
-dans la devise configurée (`MAD` par défaut). Les erreurs métier retournent :
+dans la devise configurée (`MAD` par défaut). Les données proviennent de
+PostgreSQL (produits, mouvements, demande M2, prévisions M3 importées) et les
+alertes, recommandations, paramètres et décisions y sont persistés.
+
+**Authentification** : `GET /health` est public ; toutes les autres routes
+exigent l'en-tête `Authorization: Bearer <jeton>` émis par
+`POST /auth/login` (API M1, même `SECRET_KEY`). Permissions d'écriture :
+`manage_alerts` (PATCH statut d'alerte), `manage_recommendations`
+(validate/reject), `manage_settings` (PUT settings, POST run). Les lectures
+exigent seulement un jeton valide (tout rôle). Si `STOCK_REQUIRE_AUTH=false`
+(dev/tests uniquement), les contrôles sont désactivés.
 
 | Statut | Cas |
 |---|---|
+| `401` | jeton absent, invalide ou expiré |
+| `403` | rôle sans la permission requise |
 | `404` | produit, alerte ou recommandation inconnue |
 | `409` | transition interdite (rejeter une proposition validée, résoudre manuellement une alerte…) |
 | `422` | corps de requête invalide (Pydantic) |
+| `503` | PostgreSQL/moteur indisponible à l'initialisation |
 
 ---
 
@@ -270,13 +284,22 @@ PROPOSEE ──> VALIDEE ──> (commande passee)
 | `estimated_cost` | coût estimé de la ligne |
 | `justification`, `explanation` | justification auditable |
 
-### Persistance dans le socle commun
+### Persistance PostgreSQL (implémentation réelle)
 
-Le moteur garde l'état en mémoire (démo/tests). Pour la production, M5/M1
-doivent persister les objets `Alert` et `Recommendation` dans PostgreSQL via
-`model_dump()` : les identifiants sont **stables** (`uuid5`), donc un simple
-`UPSERT` suffit entre deux calculs. Les décisions utilisateur ne sont jamais
-écrasées par `run()`.
+Le moteur de production utilise `PostgresRepository` et
+`PostgresStateStore` (`inventory_intelligence/storage.py`) :
+
+| Table | Contenu | Comportement |
+|---|---|---|
+| `alertes` | alertes, métriques, justification, statut, historique JSON | UPSERT par `id_externe` (identifiants `uuid5` stables) ; les alertes qui disparaissent passent `RESOLUE` |
+| `recommandations` | propositions, quantités, décisions, validateur, historique JSON | UPSERT ; les décisions `VALIDEE`/`MODIFIEE`/`REJETEE` ne sont jamais écrasées par `run()` |
+| `parametres_m4` | seuils globaux (`Thresholds`) | mis à jour par `PUT /settings` |
+| `journal_actions` | actions utilisateur M4 | alimenté par les décisions, recalculs et changements de seuils |
+| `produits` | `stock_securite`, `point_commande`, `stock_max` | écrits par M4 uniquement si `seuils_manuels = FALSE` |
+
+Le moteur recharge cet état au démarrage du service : statuts d'alertes,
+décisions et paramètres survivent aux recalculs et aux redémarrages. Aucun
+état en mémoire n'est requis comme source de vérité.
 
 ---
 
@@ -285,16 +308,27 @@ doivent persister les objets `Alert` et `Recommendation` dans PostgreSQL via
 ```python
 import requests
 
-API = "http://127.0.0.1:8000/api/v1"
+M1 = "http://127.0.0.1:8000"
+M4 = "http://127.0.0.1:8001"
+token = requests.post(f"{M1}/auth/login", json={"email": "...", "password": "..."}).json()[
+    "access_token"
+]
+headers = {"Authorization": f"Bearer {token}"}
 
-kpis = requests.get(f"{API}/stock-intelligence/kpis").json()
-alerts = requests.get(f"{API}/alerts", params={"level": "CRITIQUE"}).json()
-recs = requests.get(f"{API}/recommendations").json()
+kpis = requests.get(f"{M4}/api/v1/stock-intelligence/kpis", headers=headers).json()
+alerts = requests.get(
+    f"{M4}/api/v1/alerts", params={"level": "CRITIQUE"}, headers=headers
+).json()
+recs = requests.get(f"{M4}/api/v1/recommendations", headers=headers).json()
 
 st.metric("Alertes actives", kpis["active_alerts"])
 st.dataframe(alerts)
 if st.button("Valider la commande"):
-    requests.post(f"{API}/recommendations/{recs[0]['id']}/validate", json={})
+    requests.post(
+        f"{M4}/api/v1/recommendations/{recs[0]['id']}/validate",
+        json={},
+        headers=headers,
+    )
 ```
 
 ---

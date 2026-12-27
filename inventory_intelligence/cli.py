@@ -1,17 +1,18 @@
-"""Interface en ligne de commande du module M4 (demonstration / verification).
+"""Interface en ligne de commande du module M4 (Stock Intelligence).
+
+Par defaut, le CLI lit et ecrit dans PostgreSQL (``DATABASE_URL``), comme
+l'API M4 : catalogue, mouvements, demande, previsions M3 et etat M4.
 
 Exemples ::
 
     python -m inventory_intelligence.cli
-    python -m inventory_intelligence.cli --as-of 2026-12-14
-    python -m inventory_intelligence.cli --product P-003 --json
+    python -m inventory_intelligence.cli --limit 20
+    python -m inventory_intelligence.cli --product 10002 --json
     python -m inventory_intelligence.cli --export-csv /tmp/commandes.csv
 
-Sur le dataset reel M2 (``dataset/``) ::
+Pour un diagnostic hors base sur les fichiers M2 ::
 
     python -m inventory_intelligence.cli --dataset-m2 dataset --limit 20
-    python -m inventory_intelligence.cli --dataset-m2 dataset --demand-source training --only-with-history
-    python -m inventory_intelligence.cli --dataset-m2 dataset --forecasts previsions_m3.csv
 """
 
 from __future__ import annotations
@@ -29,16 +30,18 @@ from inventory_intelligence.errors import StockIntelligenceError
 from inventory_intelligence.formatting import fmt_date, fmt_days, fmt_money, fmt_number
 from inventory_intelligence.repository import InMemoryRepository
 
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "sample_data"
 
+def build_engine(thresholds: Thresholds | None = None) -> StockIntelligenceEngine:
+    """Construit le moteur branche sur PostgreSQL (meme source que l'API M4)."""
+    from inventory_intelligence.storage import PostgresRepository, PostgresStateStore
 
-def build_engine(
-    data_dir: Path | str | None = None, thresholds: Thresholds | None = None
-) -> StockIntelligenceEngine:
-    repository = InMemoryRepository.from_directory(data_dir or DEFAULT_DATA_DIR)
-    engine = StockIntelligenceEngine(repository, thresholds or Thresholds())
-    engine.run()
-    return engine
+    import os
+
+    repository = PostgresRepository(
+        demand_source=os.getenv("M4_DEMAND_SOURCE", "auto").strip() or "auto"
+    )
+    store = PostgresStateStore()
+    return StockIntelligenceEngine(repository, thresholds, store=store)
 
 
 def print_report(
@@ -133,7 +136,12 @@ def print_report(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Dashboard console du module Stock Intelligence.")
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="Dossier CSV optionnel (diagnostic) au lieu de PostgreSQL.",
+    )
     parser.add_argument(
         "--dataset-m2",
         type=Path,
@@ -159,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
         "--as-of",
         type=date.fromisoformat,
         default=None,
-        help="Date d'analyse (defaut : aujourd'hui en demo, dernier mouvement en dataset M2).",
+        help="Date d'analyse (defaut : dernier mouvement en base / dans le dataset).",
     )
     parser.add_argument("--product", help="Affiche l'analyse detaillee d'un produit.")
     parser.add_argument("--json", action="store_true", help="Sortie JSON complete.")
@@ -195,12 +203,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         for warning in info.warnings:
             print(f"[avertissement] {warning}", file=sys.stderr)
-    else:
+        engine = StockIntelligenceEngine(repository, thresholds)
+        result = engine.run(as_of)
+    elif args.data_dir is not None:
         repository = InMemoryRepository.from_directory(args.data_dir)
-        as_of = args.as_of or date.today()
-
-    engine = StockIntelligenceEngine(repository, thresholds)
-    result = engine.run(as_of)
+        engine = StockIntelligenceEngine(repository, thresholds)
+        result = engine.run(args.as_of or date.today())
+    else:
+        engine = build_engine(thresholds)
+        if args.as_of is not None:
+            result = engine.run(args.as_of)
+        else:
+            result = engine.run()
 
     if args.json:
         if args.product:

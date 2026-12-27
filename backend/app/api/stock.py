@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.api.auth import utilisateur_optionnel
 from app.database.session import get_db
+from app.models.inventory import Utilisateur
 from app.schemas.stock import EtatProduit, EtatStock, ResumeStock
 from app.services import stock_service as service
 
@@ -13,6 +15,7 @@ def etat(
     etat: EtatProduit | None = None,
     categorie: str | None = None,
     fournisseur: str | None = None,
+    _utilisateur: Utilisateur | None = Depends(utilisateur_optionnel),
     db: Session = Depends(get_db),
 ):
     """État de chaque produit actif : rupture, critique, a_commander, surstock ou normal."""
@@ -20,6 +23,9 @@ def etat(
 
 
 @router.get("/resume", response_model=ResumeStock)
-def resume(db: Session = Depends(get_db)):
+def resume(
+    _utilisateur: Utilisateur | None = Depends(utilisateur_optionnel),
+    db: Session = Depends(get_db),
+):
     """Indicateurs globaux pour le tableau de bord."""
     return service.resume_stock(db)

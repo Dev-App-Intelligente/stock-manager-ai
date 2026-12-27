@@ -22,6 +22,34 @@ services:
       interval: 5s
       retries: 10
 
+  importer:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: stock_importer
+    restart: "no"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@stock.local}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrateur}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - ./dataset:/data/dataset:ro
+      - ./results:/data/results:ro
+    command:
+      - python
+      - scripts/import_dataset.py
+      - --dataset-dir
+      - /data/dataset
+      - --results-dir
+      - /data/results
+      - --apply
+      - --if-empty
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -32,12 +60,15 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       FORECAST_RESULTS_DIR: /app/results
-      SECRET_KEY: ${SECRET_KEY:-stock-manager-ai-dev-secret-change-me}
+      SECRET_KEY: ${SECRET_KEY:?Definissez SECRET_KEY dans .env}
+      STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
+      importer:
+        condition: service_completed_successfully
 
   m4:
     build:
@@ -45,17 +76,19 @@ services:
       dockerfile: inventory_intelligence/Dockerfile
     container_name: stock_m4
     restart: unless-stopped
+    env_file: .env
     environment:
-      M4_DATASET_DIR: /app/dataset
-      M4_FORECASTS_FILE: /app/results/previsions_m4.csv
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SECRET_KEY: ${SECRET_KEY:?Definissez SECRET_KEY dans .env}
+      STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
       M4_DEMAND_SOURCE: ${M4_DEMAND_SOURCE:-auto}
-      M4_ONLY_WITH_HISTORY: ${M4_ONLY_WITH_HISTORY:-false}
-    volumes:
-      # Le dataset réel M2 est volumineux (~230 Mo) : monté à froid s'il existe.
-      # Sinon (dossier vide), le moteur M4 bascule sur son jeu de démonstration.
-      - ./dataset:/app/dataset:ro
     ports:
       - "${M4_PORT:-8001}:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+      importer:
+        condition: service_completed_successfully
 
   ui:
     build:
@@ -66,7 +99,7 @@ services:
     environment:
       STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://api:8000}
       M4_API_URL: ${DOCKER_M4_API_URL:-http://m4:8001}
-      STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-false}
+      STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
       API_TIMEOUT_SECONDS: ${API_TIMEOUT_SECONDS:-15}
     ports:
       - "${UI_PORT:-8501}:8501"

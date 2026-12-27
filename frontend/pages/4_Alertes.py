@@ -42,10 +42,12 @@ source_caption = None
 try:
     health = get_m4_health()
     source = health.get("source")
-    if source == "dataset_m2":
+    if source == "postgresql":
+        source_caption = "Moteur M4 connecté à PostgreSQL (référentiel M1, demande M2 et prévisions M3)"
+    elif source == "dataset_m2":
         source_caption = "Moteur M4 connecté au dataset réel M2"
     elif source:
-        source_caption = "Moteur M4 connecté (jeu de données de démonstration)"
+        source_caption = f"Moteur M4 connecté (source : {source})"
     details = []
     if health.get("as_of"):
         details.append(f"situation au {health.get('as_of')}")

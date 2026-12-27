@@ -1,4 +1,4 @@
-"""Prévisions de la demande : génération, visualisation et métriques M3 (F6-F11)."""
+"""Prévisions de la demande : consultation des résultats pré-calculés M3 (F6-F11)."""
 
 import pandas as pd
 import streamlit as st
@@ -28,15 +28,15 @@ ensure_authenticated()
 render_sidebar()
 page_header(
     "Prévisions de la demande",
-    "Générez des projections par produit, visualisez l'intervalle de confiance et consultez la qualité des modèles M3.",
+    "Consultez les projections pré-calculées par le module M3, leur intervalle de confiance et la qualité des modèles.",
     "ANALYSE PRÉDICTIVE",
 )
 show_flash()
 
 with st.container(border=True):
     panel_title(
-        "Paramètres de prévision",
-        "Saisissez la référence produit utilisée par le module Forecasting (ex. 10002, 10125).",
+        "Paramètres de consultation",
+        "Sélectionnez une référence du catalogue pour afficher sa prévision M3 persistée (ex. 10002, 10125).",
     )
     form_cols = st.columns([1.3, 1, 1, 1.2], vertical_alignment="bottom")
     product_id = form_cols[0].text_input("Référence produit", value="10002")
@@ -45,9 +45,9 @@ with st.container(border=True):
         "Fréquence",
         options=["D", "W", "MS"],
         format_func={"D": "Quotidienne", "W": "Hebdomadaire", "MS": "Mensuelle"}.get,
-        help="La fréquence d'agrégation demandée à l'API M3.",
+        help="Fréquence d'affichage demandée (les prévisions sources sont journalières).",
     )
-    generate = form_cols[3].button("Générer la prévision", type="primary", width="stretch")
+    generate = form_cols[3].button("Afficher la prévision", type="primary", width="stretch")
 
 if generate:
     if not product_id.strip():
@@ -63,7 +63,7 @@ if generate:
             st.session_state["forecast_product_id"] = product_id.strip()
             st.session_state.pop("forecast_error", None)
             log_action(
-                "GENERATION_PREVISION",
+                "CONSULTATION_PREVISION",
                 "prevision",
                 details={"produit": product_id.strip(), "horizon": int(horizon), "frequence": frequency},
             )
@@ -142,7 +142,7 @@ if active_result:
 st.divider()
 st.markdown('<div class="panel-title">Métriques des modèles</div>', unsafe_allow_html=True)
 st.markdown(
-    '<div class="panel-subtitle">Erreurs MAE, RMSE, MAPE et WAPE du modèle retenu par produit (résultats M3).</div>',
+    '<div class="panel-subtitle">Erreurs MAE, RMSE, MAPE et WAPE des modèles évalués (résultats M3 pré-calculés).</div>',
     unsafe_allow_html=True,
 )
 load_metrics = st.button("Charger les métriques", width="content")

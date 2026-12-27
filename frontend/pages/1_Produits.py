@@ -77,6 +77,7 @@ try:
         id_categorie=selected_category_id,
         id_fournisseur=selected_supplier_id,
         inclure_archives=include_archived,
+        all_pages=True,
     )
 except ApiError as exc:
     st.error(str(exc))
@@ -307,7 +308,9 @@ with edit_tab:
 
 with archive_tab:
     all_products = [
-        item for item in get_products(inclure_archives=True) if item.get("id") is not None
+        item
+        for item in get_products(inclure_archives=True, all_pages=True)
+        if item.get("id") is not None
     ]
     if not all_products:
         st.info("Aucun produit disponible.")

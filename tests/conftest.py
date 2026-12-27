@@ -11,10 +11,16 @@ sans PostgreSQL démarré.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# Les tests s'exécutent sans authentification obligatoire, avec une clé de
+# signature dédiée. Les tests d'authentification surchargent ces variables.
+os.environ["STOCK_REQUIRE_AUTH"] = "false"
+os.environ.setdefault("SECRET_KEY", "secret-key-pour-les-tests")
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS_DIR = Path(__file__).resolve().parent
@@ -23,7 +29,7 @@ for path in (str(ROOT), str(TESTS_DIR), str(ROOT / "backend")):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-# Empreinte des données réelles (démo + import M2) : identique avant et après la suite.
+# Empreinte des données réelles importées (M2/M3) : identique avant et après la suite.
 EMPREINTE_SQL = """
     SELECT (SELECT COUNT(*) FROM categories),
            (SELECT COUNT(*) FROM fournisseurs),

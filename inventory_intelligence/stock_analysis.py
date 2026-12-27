@@ -284,10 +284,19 @@ def analyze_product(
     )
     service_level = product.service_level if product.service_level is not None else cfg.service_level
 
-    safety_stock = compute_safety_stock(
-        demand.mean_daily, demand.std_daily, lead_time, lead_time_std, service_level
+    manual_thresholds = (
+        product.seuils_manuels
+        and product.stock_securite is not None
+        and product.point_commande is not None
     )
-    reorder_point = compute_reorder_point(demand.mean_daily, lead_time, safety_stock)
+    if manual_thresholds:
+        safety_stock = round(float(product.stock_securite or 0.0), 2)
+        reorder_point = round(float(product.point_commande or 0.0), 2)
+    else:
+        safety_stock = compute_safety_stock(
+            demand.mean_daily, demand.std_daily, lead_time, lead_time_std, service_level
+        )
+        reorder_point = compute_reorder_point(demand.mean_daily, lead_time, safety_stock)
     annual_demand = round(demand.mean_daily * 365, 2)
 
     horizon = max(cfg.default_horizon_days, lead_time + cfg.review_period_days)
@@ -315,7 +324,10 @@ def analyze_product(
             if product.current_stock > _EPS
             else None
         )
-        target_stock = demand.mean_daily * (lead_time + cfg.review_period_days) + safety_stock
+        if manual_thresholds:
+            target_stock = reorder_point + demand.mean_daily * cfg.review_period_days
+        else:
+            target_stock = demand.mean_daily * (lead_time + cfg.review_period_days) + safety_stock
     else:
         coverage_days = None
         rotation_rate = 0.0 if product.current_stock > 0 else None
@@ -402,6 +414,7 @@ def analyze_product(
     explanation = {
         "service_level": service_level,
         "z_score": z_score(service_level),
+        "threshold_source": "MANUAL" if manual_thresholds else "COMPUTED",
         "lead_time_days": lead_time,
         "lead_time_std_days": round(lead_time_std, 3),
         "formulas": {

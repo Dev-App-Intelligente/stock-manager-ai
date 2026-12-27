@@ -405,3 +405,37 @@ def test_empty_success_body_returns_empty_dict():
         assert api_client.get_health() == {"ok": 1}
     with patch.object(api_client.requests, "post", return_value=EmptyResponse(payload=None, content=b"")):
         assert api_client.create_product({"reference": "X"}) == {}
+
+
+def test_m4_requests_include_bearer_token_when_authenticated():
+    api_client.set_auth_token("jeton-m4")
+    try:
+        with patch.object(api_client.requests, "request", return_value=FakeResponse(payload={})) as request:
+            api_client.get_m4_kpis()
+    finally:
+        api_client.set_auth_token(None)
+
+    request.assert_called_once_with(
+        "GET",
+        "http://m4.test/api/v1/stock-intelligence/kpis",
+        params=None,
+        json=None,
+        timeout=api_client.TIMEOUT_SECONDS,
+        headers={"Authorization": "Bearer jeton-m4"},
+    )
+
+
+def test_get_products_all_pages_iterates_until_short_page():
+    pages = [
+        [{"id": 1}, {"id": 2}],
+        [{"id": 3}],
+    ]
+    with patch.object(api_client.requests, "get", side_effect=[FakeResponse(payload=page) for page in pages]) as get:
+        result = api_client.get_products(all_pages=True, limit=2, inclure_archives=True)
+
+    assert result == [{"id": 1}, {"id": 2}, {"id": 3}]
+    assert get.call_count == 2
+    first_params = get.call_args_list[0].kwargs["params"]
+    second_params = get.call_args_list[1].kwargs["params"]
+    assert first_params == {"inclure_archives": True, "limit": 2, "offset": 0}
+    assert second_params == {"inclure_archives": True, "limit": 2, "offset": 2}

@@ -21,7 +21,7 @@ class ApiError(RuntimeError):
 
 
 def set_auth_token(token: str | None) -> None:
-    """Définit le jeton Bearer envoyé aux API M1/M3 (None = anonyme)."""
+    """Définit le jeton Bearer envoyé aux API M1/M3 et M4 (None = anonyme)."""
     global _AUTH_TOKEN
     _AUTH_TOKEN = token
 
@@ -169,9 +169,15 @@ def _m4_request(
 ) -> Any:
     url = f"{M4_API_BASE_URL}{path}"
     try:
-        response = requests.request(
-            method, url, params=params, json=payload, timeout=TIMEOUT_SECONDS
-        )
+        kwargs: dict[str, Any] = {
+            "params": params,
+            "json": payload,
+            "timeout": TIMEOUT_SECONDS,
+        }
+        headers = _auth_headers()
+        if headers:
+            kwargs["headers"] = headers
+        response = requests.request(method, url, **kwargs)
         if not response.ok:
             try:
                 detail = response.json().get("detail", response.text)
@@ -203,26 +209,51 @@ def get_products(
     id_fournisseur: int | None = None,
     inclure_archives: bool = False,
     limit: int = 500,
+    all_pages: bool = False,
 ) -> list[dict[str, Any]]:
-    params: dict[str, Any] = {}
+    """Liste les produits.
+
+    Par défaut, un seul appel (limite 500) est effectué. Avec ``all_pages=True``,
+    le client parcourt toutes les pages pour obtenir le catalogue complet.
+    """
+    base_params: dict[str, Any] = {}
     if recherche:
-        params["recherche"] = recherche
+        base_params["recherche"] = recherche
     if id_categorie is not None:
-        params["id_categorie"] = id_categorie
+        base_params["id_categorie"] = id_categorie
     if id_fournisseur is not None:
-        params["id_fournisseur"] = id_fournisseur
+        base_params["id_fournisseur"] = id_fournisseur
     if inclure_archives:
-        params["inclure_archives"] = True
-    if limit != 500:
-        params["limit"] = limit
-    if not params or set(params) == {"recherche"}:
-        request_params = params or None
-    else:
-        request_params = params
-    result = _get("/produits", params=request_params)
-    if not isinstance(result, list):
-        raise ApiError("Format inattendu reçu pour la liste des produits.")
-    return result
+        base_params["inclure_archives"] = True
+
+    if not all_pages:
+        params = dict(base_params)
+        if limit != 500:
+            params["limit"] = limit
+        if not params or set(params) == {"recherche"}:
+            request_params = params or None
+        else:
+            request_params = params
+        result = _get("/produits", params=request_params)
+        if not isinstance(result, list):
+            raise ApiError("Format inattendu reçu pour la liste des produits.")
+        return result
+
+    page_size = max(1, min(limit, 500))
+    collected: list[dict[str, Any]] = []
+    offset = 0
+    while True:
+        page_params = dict(base_params)
+        page_params["limit"] = page_size
+        page_params["offset"] = offset
+        batch = _get("/produits", params=page_params)
+        if not isinstance(batch, list):
+            raise ApiError("Format inattendu reçu pour la liste des produits.")
+        collected.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += page_size
+    return collected
 
 
 def get_product(product_id: int) -> dict[str, Any]:

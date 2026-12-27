@@ -100,6 +100,9 @@ class Product(BaseModel):
     min_order_qty: float | None = None
     pack_size: int | None = None
     active: bool = True
+    stock_securite: float | None = None
+    point_commande: float | None = None
+    seuils_manuels: bool = False
 
     @field_validator("unit_price", "current_stock", "on_order_qty")
     @classmethod
@@ -253,6 +256,7 @@ class Recommendation(BaseModel):
 
     validated_quantity: float | None = None
     validated_order_date: date | None = None
+    validated_by: int | None = None
     comment: str | None = None
     created_at: datetime
     updated_at: datetime

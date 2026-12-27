@@ -1,11 +1,11 @@
 """Journalisation des actions importantes (F28)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import TokenError, decode_token
+from app.api.auth import require_permission, utilisateur_optionnel
 from app.database.session import get_db
 from app.models.inventory import JournalAction, Utilisateur
 from app.schemas.auth import JournalCreate, JournalRead
@@ -19,6 +19,7 @@ def lister(
     entite: str | None = Query(None),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    _utilisateur: Utilisateur | None = Depends(require_permission("view_journal")),
     db: Session = Depends(get_db),
 ):
     requete = select(JournalAction).order_by(JournalAction.date_action.desc(), JournalAction.id.desc())
@@ -46,15 +47,11 @@ def lister(
 @router.post("", response_model=JournalRead, status_code=status.HTTP_201_CREATED)
 def enregistrer(
     donnees: JournalCreate,
-    authorization: str | None = Header(default=None),
+    utilisateur: Utilisateur | None = Depends(utilisateur_optionnel),
     db: Session = Depends(get_db),
 ):
-    id_utilisateur = donnees.id_utilisateur
-    if authorization and authorization.lower().startswith("bearer "):
-        try:
-            id_utilisateur = int(decode_token(authorization.split(" ", 1)[1].strip())["sub"])
-        except (TokenError, KeyError, ValueError):
-            pass
+    # L'identité provient toujours du jeton authentifié, jamais du corps JSON.
+    id_utilisateur = utilisateur.id if utilisateur is not None else None
     ligne = JournalAction(
         id_utilisateur=id_utilisateur,
         action=donnees.action,
@@ -67,8 +64,8 @@ def enregistrer(
     db.refresh(ligne)
     nom = None
     if ligne.id_utilisateur:
-        utilisateur = db.get(Utilisateur, ligne.id_utilisateur)
-        nom = utilisateur.nom if utilisateur else None
+        auteur = db.get(Utilisateur, ligne.id_utilisateur)
+        nom = auteur.nom if auteur else None
     return JournalRead(
         id=ligne.id,
         id_utilisateur=ligne.id_utilisateur,

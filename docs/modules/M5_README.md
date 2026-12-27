@@ -20,7 +20,7 @@ frontend/
 backend/                    # API M1 : produits, mouvements, stock, référentiels,
                             # prévisions M3, auth/utilisateurs/journal
 inventory_intelligence/     # API M4 : KPI, alertes, recommandations, seuils
-docker-compose.yml          # Pile complète : db, api, m4, ui, pgadmin
+docker-compose.yml          # Pile complète : db, importer, api, m4, ui, pgadmin
 tests/unit/                 # Tests client API et pages (sans service démarré)
 docs/integration_matrix.md  # Contrats et état d'intégration
 ```
@@ -28,8 +28,9 @@ docs/integration_matrix.md  # Contrats et état d'intégration
 ## Couverture fonctionnelle
 
 - **F1–F5** : catalogue produits, mouvements, référentiels, état des stocks.
-- **F6–F11** : prévisions M3 réelles (`/api/forecasts/*`) lues depuis
-  `results/metrics.csv` et `results/previsions_m4.csv`.
+- **F6–F11** : prévisions M3 pré-calculées (`/api/forecasts/*`) lues depuis
+  `results/metrics.csv` et `results/previsions_m4.csv` (consultation, aucun
+  réentraînement à la volée).
 - **F12–F21** : alertes, recommandations, regroupement fournisseur, export
   CSV, validation/rejet, seuils d'alerte M4 (`GET/PUT /settings`).
 - **F22–F26** : tableau de bord M1/M4, priorités, paramètres et recalcul.
@@ -50,9 +51,13 @@ docker compose up -d --build
 | API M4 | http://localhost:8001/docs |
 | pgAdmin | http://localhost:5050 |
 
-Le conteneur `m4` monte `./dataset` en lecture seule et charge les prévisions
-`results/previsions_m4.csv` ; s'il est absent, il bascule sur son jeu de
-démonstration. Le conteneur `api` embarque `results/`.
+Le service ponctuel `importer` attend PostgreSQL et importe une seule fois
+`./dataset` et `./results` dans la base (`--apply --if-empty`), puis crée le
+premier administrateur. `api` et `m4` ne démarrent qu'après sa réussite et
+partagent la même base PostgreSQL : M4 y lit produits, mouvements, demande et
+prévisions, et y persiste alertes, recommandations, paramètres et journal.
+Aucun jeu de démonstration n'est utilisé. `api` embarque `results/` pour les
+routes M3.
 
 ## Démarrer sans Docker
 
@@ -63,17 +68,19 @@ python -m uvicorn inventory_intelligence.api.app:app --port 8001  # M4
 streamlit run frontend/Home.py                          # port 8501
 ```
 
-Variables principales : `STOCK_API_URL`, `M4_API_URL`, `STOCK_REQUIRE_AUTH`,
-`SECRET_KEY`, `M4_DATASET_DIR`, `M4_FORECASTS_FILE`, `FORECAST_RESULTS_DIR`.
-Ne jamais committer `.env`.
+Variables principales : `STOCK_API_URL`, `M4_API_URL`, `DATABASE_URL`,
+`STOCK_REQUIRE_AUTH`, `SECRET_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+`FORECAST_RESULTS_DIR`, `M4_DEMAND_SOURCE`. Ne jamais committer `.env`.
 
 ## Authentification
 
-`STOCK_REQUIRE_AUTH=false` par défaut (accès local sans connexion, utilisé par
-les tests). Avec `STOCK_REQUIRE_AUTH=true`, la connexion est obligatoire et les
-permissions par rôle sont appliquées dans l'interface. Comptes de démonstration
-(`admin123`) : `admin@stock.local`, `gestionnaire@stock.local`,
-`achats@stock.local`, `direction@stock.local`.
+`STOCK_REQUIRE_AUTH=true` par défaut : la connexion est obligatoire et les
+permissions par rôle sont appliquées dans l'interface et dans les API M1/M4.
+Le jeton M1 est accepté par M4 (même `SECRET_KEY`). Aucun compte ni mot de
+passe par défaut n'est fourni : le premier administrateur est créé par
+l'import (`ADMIN_EMAIL` / `ADMIN_PASSWORD`, ou mot de passe généré affiché
+une fois dans les logs du service `importer`). La suite de tests désactive
+l'authentification via `tests/conftest.py`.
 
 ## Tests
 
@@ -83,4 +90,5 @@ python -m pytest -o addopts='' tests -q
 
 Les tests frontend simulent les réponses HTTP ; aucun service ni base de
 données n'est requis. Les tests d'intégration M1 utilisent PostgreSQL
-(`docker compose up -d db`).
+(`docker compose up -d db` et import via `scripts/import_dataset.py`) et
+annulent leurs modifications.

@@ -7,17 +7,19 @@
 3. generation/reconciliation des recommandations (M4.7) ;
 4. calcul des KPI du tableau de bord (F22).
 
-Il conserve en memoire le statut des alertes et des recommandations pour que
-les decisions utilisateur (VUE, TRAITEE, VALIDEE, REJETEE...) survivent aux
-recalculs. En production, M5/M1 persisteront ces objets dans les tables
-``alertes`` et ``recommandations``.
+En production, le moteur s'appuie sur ``PostgresRepository`` et
+``PostgresStateStore`` : les alertes, recommandations et parametres sont
+persistes dans PostgreSQL et les seuils calcules sont ecrits sur les produits
+non manuels (``seuils_manuels = FALSE``). Sans store, le moteur reste
+utilisable en memoire pour les tests.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import asdict
 from datetime import date, datetime, timezone
-from typing import Callable
+from typing import Any, Callable
 
 from inventory_intelligence.alert_engine import build_alert, sort_alerts
 from inventory_intelligence.config import Thresholds
@@ -27,7 +29,7 @@ from inventory_intelligence.replenishment import (
     group_by_supplier,
     recommendations_to_csv,
 )
-from inventory_intelligence.repository import DataRepository
+from inventory_intelligence.repository import DataRepository, StateStore
 from inventory_intelligence.schemas import (
     Alert,
     AlertLevel,
@@ -43,14 +45,57 @@ from inventory_intelligence.schemas import (
 from inventory_intelligence.stock_analysis import analyze_product
 
 
+def _alert_signature(alert: Alert) -> tuple:
+    return (
+        alert.type,
+        alert.level,
+        alert.message,
+        alert.justification,
+        round(float(alert.priority_score), 1),
+        alert.metrics,
+        alert.supplier_id,
+        alert.product_name,
+    )
+
+
+def _recommendation_signature(rec: Recommendation) -> tuple:
+    return (
+        round(float(rec.recommended_quantity), 2),
+        rec.order_date,
+        rec.urgency,
+        round(float(rec.estimated_cost), 2),
+        rec.justification,
+        rec.supplier_id,
+        rec.supplier_name,
+        rec.product_name,
+        rec.explanation,
+        rec.expected_stockout_date,
+        rec.coverage_after_delivery_days,
+        rec.eoq,
+        rec.min_order_qty,
+        rec.pack_size,
+        rec.link_alert_id,
+    )
+
+
 class StockIntelligenceEngine:
     def __init__(
         self,
         repository: DataRepository,
         thresholds: Thresholds | None = None,
         clock: Callable[[], datetime] | None = None,
+        *,
+        store: StateStore | None = None,
     ) -> None:
         self.repository = repository
+        self.store = store
+        if thresholds is None and store is not None:
+            saved = store.load_settings()
+            if saved:
+                try:
+                    thresholds = Thresholds.from_overrides(**saved)
+                except (TypeError, ValueError):
+                    thresholds = None
         self.thresholds = thresholds or Thresholds()
         self._clock = clock or (lambda: datetime.now(timezone.utc))
 
@@ -58,15 +103,41 @@ class StockIntelligenceEngine:
         self._alerts: dict[str, Alert] = {}
         self._recommendations: dict[str, Recommendation] = {}
         self._as_of: date | None = None
+        self._requested_as_of: date | None = None
+        self._repository_version: Any = None
+        self._dirty_alerts: set[str] = set()
+        self._dirty_recommendations: set[str] = set()
+
+        if store is not None:
+            self._alerts = {alert.id: alert for alert in store.load_alerts()}
+            self._recommendations = {
+                recommendation.id: recommendation
+                for recommendation in store.load_recommendations()
+            }
 
     # ------------------------------------------------------------------
-    # Execution
+    # Execution / synchronisation avec la base
     # ------------------------------------------------------------------
+    def _default_as_of(self) -> date:
+        provider = getattr(self.repository, "default_as_of", None)
+        if callable(provider):
+            value = provider()
+            if value is not None:
+                return value
+        return date.today()
+
     def run(self, as_of: date | None = None) -> RunResult:
         """Recalcule analyses, alertes, recommandations et KPI."""
-        as_of = as_of or date.today()
+        refresh = getattr(self.repository, "refresh", None)
+        if callable(refresh):
+            refresh()
+
+        self._requested_as_of = as_of
+        as_of = as_of or self._default_as_of()
         now = self._clock()
         self._as_of = as_of
+        self._dirty_alerts.clear()
+        self._dirty_recommendations.clear()
 
         products = [p for p in self.repository.products() if p.active]
         analyses = [
@@ -83,7 +154,13 @@ class StockIntelligenceEngine:
 
         alerts = self._sync_alerts(analyses, now)
         recommendations = self._sync_recommendations(analyses, now)
+        self._persist_pending()
+        self._save_computed_thresholds(analyses)
         kpis = self._compute_kpis(as_of)
+
+        version_fn = getattr(self.repository, "data_version", None)
+        if callable(version_fn):
+            self._repository_version = version_fn()
 
         return RunResult(
             as_of=as_of,
@@ -96,6 +173,98 @@ class StockIntelligenceEngine:
     def _ensure_run(self) -> None:
         if self._as_of is None:
             self.run()
+        else:
+            self.refresh_if_changed()
+
+    def refresh_if_changed(self) -> bool:
+        """Recharge les donnees et recalcule si PostgreSQL a change."""
+        repository = self.repository
+        version_fn = getattr(repository, "data_version", None)
+        refresh = getattr(repository, "refresh", None)
+        if not callable(version_fn) or not callable(refresh):
+            return False
+        current = version_fn()
+        if current == self._repository_version:
+            return False
+        if not refresh():
+            return False
+        self.run(as_of=self._requested_as_of)
+        return True
+
+    def _save_computed_thresholds(self, analyses: list[ProductAnalysis]) -> None:
+        save = getattr(self.repository, "save_product_thresholds", None)
+        if not callable(save):
+            return
+        products = self.repository.products_by_id()
+        updates = [
+            (a.product_id, a.safety_stock, a.reorder_point)
+            for a in analyses
+            if a.product_id in products and not products[a.product_id].seuils_manuels
+        ]
+        if updates:
+            save(updates)
+        mark_synced = getattr(self.repository, "mark_synced", None)
+        if callable(mark_synced):
+            mark_synced()
+
+    def _persist_pending(self) -> None:
+        if self.store is None:
+            self._dirty_alerts.clear()
+            self._dirty_recommendations.clear()
+            return
+        if self._dirty_alerts:
+            alerts = [
+                self._alerts[alert_id]
+                for alert_id in self._dirty_alerts
+                if alert_id in self._alerts
+            ]
+            if alerts:
+                self.store.save_alerts(alerts)
+        if self._dirty_recommendations:
+            recommendations = [
+                self._recommendations[rec_id]
+                for rec_id in self._dirty_recommendations
+                if rec_id in self._recommendations
+            ]
+            if recommendations:
+                self.store.save_recommendations(recommendations)
+        self._dirty_alerts.clear()
+        self._dirty_recommendations.clear()
+
+    def _log(
+        self, user_id: int | None, action: str, entity: str, details: dict[str, Any] | None = None
+    ) -> None:
+        if self.store is None:
+            return
+        logger = getattr(self.store, "log_action", None)
+        if callable(logger):
+            try:
+                logger(user_id, action, entity, details or {})
+            except Exception:  # noqa: BLE001 - le journal ne bloque pas l'action
+                pass
+
+    def update_thresholds(
+        self, changes: dict[str, Any], *, user_id: int | None = None
+    ) -> dict[str, Any]:
+        """Applique et persiste les seuils globaux, puis recalcule."""
+        current = asdict(self.thresholds)
+        current.update({key: value for key, value in changes.items() if value is not None})
+        new_thresholds = Thresholds.from_overrides(**current)
+        self.thresholds = new_thresholds
+        if self.store is not None:
+            self.store.save_settings(asdict(new_thresholds), user_id)
+        self.run(as_of=self._requested_as_of)
+        self._log(user_id, "MODIFICATION_PARAMETRES_M4", "parametres", {"parametres": changes})
+        return asdict(self.thresholds)
+
+    def log_action(
+        self,
+        user_id: int | None,
+        action: str,
+        entity: str,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        self._log(user_id, action, entity, details)
 
     # ------------------------------------------------------------------
     # Alertes
@@ -110,14 +279,18 @@ class StockIntelligenceEngine:
 
             existing = self._alerts.get(candidate.id)
             if existing is not None:
-                candidate.created_at = existing.created_at
-                candidate.history = list(existing.history)
                 if existing.status is AlertStatus.RESOLUE:
+                    candidate.created_at = existing.created_at
+                    candidate.history = list(existing.history)
                     candidate.history.append(
                         {"at": now.isoformat(), "event": "REOUVERTURE", "level": candidate.level.value}
                     )
-                else:
+                    self._alerts[candidate.id] = candidate
+                    self._dirty_alerts.add(candidate.id)
+                elif _alert_signature(candidate) != _alert_signature(existing):
+                    candidate.created_at = existing.created_at
                     candidate.status = existing.status
+                    candidate.history = list(existing.history)
                     candidate.history.append(
                         {
                             "at": now.isoformat(),
@@ -126,8 +299,16 @@ class StockIntelligenceEngine:
                             "previous_level": existing.level.value,
                         }
                     )
-            self._alerts[candidate.id] = candidate
-            generated[candidate.id] = candidate
+                    self._alerts[candidate.id] = candidate
+                    self._dirty_alerts.add(candidate.id)
+                else:
+                    generated[candidate.id] = existing
+                    continue
+            else:
+                self._alerts[candidate.id] = candidate
+                self._dirty_alerts.add(candidate.id)
+
+            generated[candidate.id] = self._alerts[candidate.id]
 
         for alert in self._alerts.values():
             if alert.id in generated or alert.status is AlertStatus.RESOLUE:
@@ -136,6 +317,7 @@ class StockIntelligenceEngine:
             alert.resolved_at = now
             alert.updated_at = now
             alert.history.append({"at": now.isoformat(), "event": "RESOLUE_AUTOMATIQUEMENT"})
+            self._dirty_alerts.add(alert.id)
 
         return sort_alerts(list(generated.values()))
 
@@ -177,6 +359,8 @@ class StockIntelligenceEngine:
         alert_id: str,
         status: AlertStatus,
         comment: str | None = None,
+        *,
+        user_id: int | None = None,
     ) -> Alert:
         alert = self.get_alert(alert_id)
         now = self._clock()
@@ -192,13 +376,22 @@ class StockIntelligenceEngine:
         alert.updated_at = now
         if status is AlertStatus.NOUVELLE:
             alert.resolved_at = None
-        alert.history.append(
-            {
-                "at": now.isoformat(),
-                "event": "CHANGEMENT_STATUT",
-                "status": status.value,
-                "comment": comment,
-            }
+        event: dict[str, Any] = {
+            "at": now.isoformat(),
+            "event": "CHANGEMENT_STATUT",
+            "status": status.value,
+            "comment": comment,
+        }
+        if user_id is not None:
+            event["user_id"] = user_id
+        alert.history.append(event)
+        if self.store is not None:
+            self.store.save_alerts([alert])
+        self._log(
+            user_id,
+            "CHANGEMENT_STATUT_ALERTE",
+            "alerte",
+            {"id": alert.id, "statut": status.value, "comment": comment},
         )
         return alert
 
@@ -225,13 +418,19 @@ class StockIntelligenceEngine:
 
             existing = self._recommendations.get(candidate.id)
             if existing is not None:
-                # Une decision utilisateur est fige : elle ne doit pas etre
+                # Une decision utilisateur est figee : elle ne doit pas etre
                 # ecrasee par un recalcul automatique.
                 if existing.status in {
                     RecommendationStatus.VALIDEE,
                     RecommendationStatus.MODIFIEE,
                     RecommendationStatus.REJETEE,
                 }:
+                    generated[existing.id] = existing
+                    continue
+                if (
+                    existing.status is not RecommendationStatus.EXPIREE
+                    and _recommendation_signature(candidate) == _recommendation_signature(existing)
+                ):
                     generated[existing.id] = existing
                     continue
                 candidate.created_at = existing.created_at
@@ -249,8 +448,13 @@ class StockIntelligenceEngine:
                             "new_quantity": candidate.recommended_quantity,
                         }
                     )
+                self._recommendations[candidate.id] = candidate
+                self._dirty_recommendations.add(candidate.id)
+                generated[candidate.id] = candidate
+                continue
 
             self._recommendations[candidate.id] = candidate
+            self._dirty_recommendations.add(candidate.id)
             generated[candidate.id] = candidate
 
         for recommendation in self._recommendations.values():
@@ -263,6 +467,7 @@ class StockIntelligenceEngine:
                 recommendation.history.append(
                     {"at": now.isoformat(), "event": "EXPIREE_AUTOMATIQUEMENT"}
                 )
+                self._dirty_recommendations.add(recommendation.id)
 
         return list(generated.values())
 
@@ -297,6 +502,7 @@ class StockIntelligenceEngine:
         quantity: float | None = None,
         order_date: date | None = None,
         comment: str | None = None,
+        user_id: int | None = None,
     ) -> Recommendation:
         recommendation = self.get_recommendation(recommendation_id)
         if recommendation.status is RecommendationStatus.REJETEE:
@@ -319,22 +525,43 @@ class StockIntelligenceEngine:
         )
         recommendation.validated_quantity = final_quantity
         recommendation.validated_order_date = final_date
+        if user_id is not None:
+            recommendation.validated_by = user_id
         recommendation.comment = comment
         recommendation.updated_at = now
-        recommendation.history.append(
+        event: dict[str, Any] = {
+            "at": now.isoformat(),
+            "event": "VALIDATION",
+            "status": recommendation.status.value,
+            "quantity": final_quantity,
+            "order_date": final_date.isoformat(),
+            "comment": comment,
+        }
+        if user_id is not None:
+            event["user_id"] = user_id
+        recommendation.history.append(event)
+        if self.store is not None:
+            self.store.save_recommendations([recommendation])
+        self._log(
+            user_id,
+            "VALIDATION_RECOMMANDATION",
+            "recommandation",
             {
-                "at": now.isoformat(),
-                "event": "VALIDATION",
-                "status": recommendation.status.value,
-                "quantity": final_quantity,
-                "order_date": final_date.isoformat(),
+                "id": recommendation.id,
+                "statut": recommendation.status.value,
+                "quantite": final_quantity,
+                "date_commande": final_date.isoformat(),
                 "comment": comment,
-            }
+            },
         )
         return recommendation
 
     def reject_recommendation(
-        self, recommendation_id: str, motif: str | None = None
+        self,
+        recommendation_id: str,
+        motif: str | None = None,
+        *,
+        user_id: int | None = None,
     ) -> Recommendation:
         recommendation = self.get_recommendation(recommendation_id)
         if recommendation.status in {
@@ -347,8 +574,19 @@ class StockIntelligenceEngine:
         recommendation.status = RecommendationStatus.REJETEE
         recommendation.comment = motif
         recommendation.updated_at = now
-        recommendation.history.append(
-            {"at": now.isoformat(), "event": "REJET", "comment": motif}
+        if user_id is not None:
+            recommendation.validated_by = user_id
+        event: dict[str, Any] = {"at": now.isoformat(), "event": "REJET", "comment": motif}
+        if user_id is not None:
+            event["user_id"] = user_id
+        recommendation.history.append(event)
+        if self.store is not None:
+            self.store.save_recommendations([recommendation])
+        self._log(
+            user_id,
+            "REJET_RECOMMANDATION",
+            "recommandation",
+            {"id": recommendation.id, "motif": motif},
         )
         return recommendation
 

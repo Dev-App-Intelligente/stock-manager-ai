@@ -11,6 +11,7 @@ COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./
+COPY scripts/import_dataset.py ./scripts/import_dataset.py
 COPY results/ /app/results/
 
 EXPOSE 8000

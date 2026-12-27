@@ -13,13 +13,13 @@ ne remplace pas les contrats détaillés de chaque module.
 | M1 | `http://localhost:8000` | `GET/POST/PUT/DELETE /categories`, `/fournisseurs` | Référentiels | Branché |
 | M1 | `http://localhost:8000` | `GET/POST /mouvements` | Historique filtré et saisie des mouvements | Branché |
 | M1 | `http://localhost:8000` | `GET /stock/resume`, `GET /stock/etat` | Tableau de bord et état des stocks | Branché |
-| M1 | `http://localhost:8000` | `POST /auth/login`, `GET /auth/me` | Authentification Bearer | Branché (optionnel via `STOCK_REQUIRE_AUTH`) |
+| M1 | `http://localhost:8000` | `POST /auth/login`, `GET /auth/me` | Authentification Bearer | Branché (obligatoire par défaut, `STOCK_REQUIRE_AUTH=true`) |
 | M1 | `http://localhost:8000` | `GET/POST/PUT /utilisateurs` | Administration des comptes et rôles | Branché |
 | M1 | `http://localhost:8000` | `GET/POST /journal` | Journal d'activité | Branché |
-| M3 | `http://localhost:8000` | `POST /api/forecasts/generate` | Génération des prévisions | Branché (lit `results/`) |
+| M3 | `http://localhost:8000` | `POST /api/forecasts/generate` | Consultation des prévisions M3 pré-calculées | Branché (lit `results/`, sans réentraînement) |
 | M3 | `http://localhost:8000` | `GET /api/forecasts/{product_id}` | Prévision d'un produit (`horizon`) | Branché |
 | M3 | `http://localhost:8000` | `GET /api/forecasts/metrics` | Métriques de prévision (`product_id`) | Branché |
-| M4 | `http://localhost:8001` | `GET /health` | Source de données M4 | Branché (`dataset_m2` ou `sample`) |
+| M4 | `http://localhost:8001` | `GET /health` | Source de données M4 | Branché (`postgresql`, public) |
 | M4 | `http://localhost:8001` | `GET /api/v1/stock-intelligence/kpis` | KPI Stock Intelligence | Branché |
 | M4 | `http://localhost:8001` | `GET/PUT /api/v1/stock-intelligence/settings` | Seuils d'alerte et recalcul (F26) | Branché |
 | M4 | `http://localhost:8001` | `POST /api/v1/stock-intelligence/run` | Recalcul manuel du moteur | Branché |
@@ -55,16 +55,25 @@ Convention retenue dans la branche M5 : **`produits.reference` (M1/M2, ex. `1000
 
 ## 4. État des limites connues
 
-- M4 fonctionne en mémoire (`InMemoryRepository`) : les statuts d'alertes et
-  de recommandations survivent aux recalculs du moteur, mais pas au
-  redémarrage du service. Le repository PostgreSQL/SQLAlchemy pourra être
-  branché ultérieurement.
-- Sans dataset M2 monté, M4 bascule sur son jeu de démonstration ; la page
-  Alertes affiche alors la source réellement renvoyée par `/health`.
-- L'authentification est optionnelle (`STOCK_REQUIRE_AUTH=false` par défaut) ;
-  activée, elle applique les permissions par rôle dans l'interface.
-- Les mises à jour de seuils M4 (`PUT /settings`) sont en mémoire et
-  déclenchent un recalcul immédiat.
+- Source unique de vérité : PostgreSQL. `scripts/import_dataset.py` importe
+  le dataset M2 (`dataset/`) et les résultats M3 (`results/`) ; M1 et M4
+  lisent et écrivent la même base. Aucun jeu de démonstration n'est utilisé à
+  l'exécution.
+- M4 persiste alertes, recommandations et paramètres (`alertes`,
+  `recommandations`, `parametres_m4`) ainsi que le journal
+  (`journal_actions`) : les décisions survivent aux recalculs et aux
+  redémarrages. Les seuils calculés sont écrits sur les produits non manuels
+  (`seuils_manuels=false`).
+- Les prévisions M3 sont pré-calculées (`results/` importé dans `previsions`
+  pour M4 et servi par `forecast_service` pour M1) : l'API ne réentraîne pas
+  les modèles.
+- L'authentification est obligatoire par défaut (`STOCK_REQUIRE_AUTH=true`) ;
+  le jeton M1 signé avec `SECRET_KEY` est accepté par M4. Les lectures M4
+  exigent un jeton ; les mutations vérifient `manage_alerts`,
+  `manage_recommendations` ou `manage_settings`. Dans M1, les permissions par
+  rôle sont vérifiées sur chaque écriture, `manage_users` et `view_journal`.
+- `PUT /settings` persiste les seuils dans `parametres_m4` et déclenche un
+  recalcul immédiat ; `POST /run` journalise le recalcul.
 - Aucune donnée n'est inventée côté interface : chaque écran n'affiche que la
   réponse réelle des API.
 
@@ -83,10 +92,11 @@ s'exécutent également.
 
 | Élément | État |
 |---|---|
-| `backend/Dockerfile` | Défini (API M1/M3 sur le port 8000, healthcheck, `results/` embarqué) |
-| `inventory_intelligence/Dockerfile` | Défini (API M4 sur le port 8001, healthcheck, `results/` embarqué) |
-| `frontend/Dockerfile` | Défini (Streamlit sur le port 8501, healthcheck) |
-| `docker-compose.yml` | Pile complète validée : `db`, `api`, `m4`, `ui`, `pgadmin` |
+| `backend/Dockerfile` | API M1/M3 sur le port 8000, healthcheck, `results/` et `scripts/import_dataset.py` embarqués |
+| `inventory_intelligence/Dockerfile` | API M4 sur le port 8001, healthcheck, dépendances PostgreSQL, `STOCK_REQUIRE_AUTH=true` |
+| `frontend/Dockerfile` | Streamlit sur le port 8501, healthcheck |
+| `docker-compose.yml` | Pile complète : `db`, `importer`, `api`, `m4`, `ui`, `pgadmin` |
 
-`docker compose up -d --build` démarre l'ensemble ; le dataset réel est monté
-en lecture seule dans `m4` depuis `./dataset`.
+`docker compose up -d --build` démarre PostgreSQL, lance l'import ponctuel
+`importer` (montages lecture seule `./dataset` et `./results`), puis démarre
+`api`, `m4` et `ui`. Aucun volume dataset n'est monté dans `m4`.

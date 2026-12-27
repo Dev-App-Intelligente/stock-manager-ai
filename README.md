@@ -22,11 +22,11 @@ La branche `testing` regroupe l'ensemble des modules développés par l'équipe.
 ```text
 stock-manager-ai/
 ├── backend/                    # M1 : API FastAPI + SQLAlchemy + routes M3, auth, journal (port 8000)
-├── database/init/              # M1 : schéma SQL et données de démonstration
+├── database/init/              # M1 : schéma SQL PostgreSQL (sans jeu de démonstration)
 ├── data_pipeline/              # M2 : pipeline de préparation des données
 ├── run_m2.py                   # M2 : point d'entrée du pipeline
 ├── forecasting/                # M3 : modèles et service de prévision
-├── scripts/                    # import M2, validation, entraînement et export M3
+├── scripts/                    # import dataset M2/M3 vers PostgreSQL, validation, entraînement et export M3
 ├── results/                    # M3 : métriques, comparaisons et prévisions pour M4
 ├── inventory_intelligence/     # M4 : moteur Stock Intelligence + API (port 8001)
 ├── frontend/                   # M5 : application Streamlit multipage (port 8501)
@@ -34,7 +34,7 @@ stock-manager-ai/
 ├── docs/                       # documentation par module et contrats d'API
 ├── dataset/                    # dataset réel M2 local (ignoré par Git, ~230 Mo)
 ├── dvc.yaml / dvc.lock         # pipeline MLOps reproductible
-├── docker-compose.yml          # pile complète : db, api, m4, ui, pgadmin
+├── docker-compose.yml          # pile complète : db, importer, api, m4, ui, pgadmin
 └── requirements*.txt           # dépendances par module
 ```
 
@@ -65,8 +65,9 @@ cp .env.example .env
 ```
 
 Variables principales : `DATABASE_URL`, `STOCK_API_URL`, `M4_API_URL`,
-`SECRET_KEY`, `STOCK_REQUIRE_AUTH`, `FORECAST_RESULTS_DIR`, `M4_DATASET_DIR`
-et `M4_FORECASTS_FILE`. Ne jamais committer le fichier `.env`.
+`SECRET_KEY`, `STOCK_REQUIRE_AUTH` (`true` par défaut), `ADMIN_EMAIL`,
+`ADMIN_PASSWORD`, `FORECAST_RESULTS_DIR` et `M4_DEMAND_SOURCE`.
+Ne jamais committer le fichier `.env`.
 
 ## 4. Données M2
 
@@ -93,6 +94,8 @@ python run_m2.py
 
 ```bash
 cp .env.example .env
+# Éditer .env : définir SECRET_KEY (openssl rand -hex 32), les mots de passe,
+# et éventuellement ADMIN_PASSWORD pour le premier compte administrateur.
 docker compose up -d --build
 ```
 
@@ -104,8 +107,24 @@ docker compose up -d --build
 | pgAdmin | http://localhost:5050 |
 | PostgreSQL | `localhost:5433` |
 
-Le conteneur `m4` monte `./dataset` en lecture seule et consomme
-`results/previsions_m4.csv` ; le conteneur `api` embarque `results/`.
+Au démarrage, le service ponctuel `importer` attend PostgreSQL puis importe
+une seule fois le dataset réel `./dataset` et les résultats M3 `./results`
+dans les tables M1/M2/M3/M4 (`scripts/import_dataset.py --apply --if-empty`).
+Il crée aussi le premier administrateur (`ADMIN_EMAIL`) : si
+`ADMIN_PASSWORD` est vide, un mot de passe aléatoire est généré et affiché
+une seule fois dans `docker compose logs importer`.
+
+Les services `api` et `m4` attendent la fin réussie de l'import et partagent
+la même base PostgreSQL : M4 lit produits, mouvements, demande nettoyée et
+prévisions depuis la base et persiste alertes, recommandations, paramètres et
+journal dans PostgreSQL. Aucun volume `dataset/` n'est monté dans `m4` et
+aucun jeu de démonstration n'est utilisé. `./dataset` (~230 Mo) reste ignoré
+par Git et doit être présent localement pour l'import.
+
+L'authentification est obligatoire par défaut (`STOCK_REQUIRE_AUTH=true`) :
+les API M1 et M4 et l'interface exigent un jeton Bearer (le jeton M1 est
+accepté par M4, même `SECRET_KEY`). Seuls `GET /health` et
+`POST /auth/login` restent publics.
 
 ### 5.1 PostgreSQL et pgAdmin
 
@@ -113,8 +132,11 @@ Le conteneur `m4` monte `./dataset` en lecture seule et consomme
 docker compose up -d db pgadmin
 ```
 
-PostgreSQL est exposé sur `localhost:5433` (les scripts `database/init/` sont
-exécutés au premier démarrage) et pgAdmin sur `http://localhost:5050`.
+PostgreSQL est exposé sur `localhost:5433` (le schéma
+`database/init/01_schema.sql` est exécuté au premier démarrage) et pgAdmin sur
+`http://localhost:5050`. Pour injecter les données réelles :
+`python scripts/import_dataset.py --dataset-dir dataset --results-dir results --apply --if-empty`
+(avec `DATABASE_URL` pointant vers la base).
 
 ### 5.2 API M1 + routes M3 (port 8000)
 
@@ -138,23 +160,25 @@ python -m uvicorn inventory_intelligence.api.app:app --reload --port 8001
 
 Documentation : `http://localhost:8001/docs`.
 
-Avec le dataset réel M2 et les prévisions M3 :
+L'API M4 et le CLI lisent et écrivent dans la même base PostgreSQL que M1
+(`DATABASE_URL`) : produits, mouvements, demande nettoyée M2, prévisions M3
+importées par `scripts/import_dataset.py`, alertes, recommandations et
+paramètres M4. Aucun chargement de dataset ni repli de démonstration n'est
+fait à l'exécution.
 
 ```bash
-# Dashboard console (jeu de démonstration par défaut)
+# Dashboard console branché sur PostgreSQL
 python -m inventory_intelligence.cli
 
-# Analyse du dataset réel M2 + prévisions exportées par M3
-python -m inventory_intelligence.cli \
-  --dataset-m2 dataset \
-  --forecasts results/previsions_m4.csv
+# Analyse d'un produit réel et export CSV
+python -m inventory_intelligence.cli --product 10002 --json
+python -m inventory_intelligence.cli --export-csv /tmp/commandes.csv
 ```
 
-En mode API, définir `M4_DATASET_DIR=dataset` pour charger automatiquement le
-dataset réel ; sans ce dossier, le moteur utilise son jeu de démonstration.
-Le chargeur M4 accepte le format M3 (`id_produit, date_prevue,
-quantite_prevue, borne_inf, borne_sup, modele`) ainsi que le format
-canonique M4 (`product_id, date, quantity, lower, upper, model`). Détails dans
+Options principales : `M4_DEMAND_SOURCE=auto` (demande nettoyée M2 si
+disponible, sinon sorties des mouvements), `raw` ou `training` pour forcer un
+mode. Le CLI conserve `--dataset-m2` uniquement comme outil de diagnostic
+hors base. Détails dans
 [inventory_intelligence/README.md](inventory_intelligence/README.md).
 
 ### 5.4 Interface Streamlit M5 (port 8501)
@@ -170,7 +194,8 @@ docker compose up --build ui
 ```
 
 Variables utiles : `STOCK_API_URL=http://localhost:8000`,
-`M4_API_URL=http://localhost:8001` et `STOCK_REQUIRE_AUTH=false`.
+`M4_API_URL=http://localhost:8001` et `STOCK_REQUIRE_AUTH=true` (valeur par
+défaut). Se connecter avec le compte administrateur créé par l'import.
 L'application couvre le tableau de bord, les produits, les stocks, les
 prévisions, les alertes, les recommandations, les mouvements, les
 référentiels, les paramètres M4 et l'administration (utilisateurs, rôles,
@@ -199,22 +224,31 @@ Depuis la racine :
 python -m pytest
 ```
 
-Les tests M2, M3, M4 et M5 s'exécutent sans service démarré (réponses HTTP et
-données simulées). Les tests d'intégration M1 nécessitent PostgreSQL démarré
-(`docker compose up -d db`) ; s'il est indisponible, ils sont automatiquement
+Les tests M2, M3, M4 et M5 s'exécutent sans service démarré (réponses HTTP
+simulées côté client/pages). `tests/conftest.py` désactive l'authentification
+obligatoire pour la suite (`STOCK_REQUIRE_AUTH=false`) et fournit une
+`SECRET_KEY` de test. Les tests d'intégration M1 nécessitent PostgreSQL
+démarré et importé (`docker compose up -d db`, puis
+`scripts/import_dataset.py`) ; s'il est indisponible, ils sont automatiquement
 ignorés au profit des autres modules.
 
 ## 8. Points d'intégration
 
-- **M3 → M4** : l'export `results/previsions_m4.csv` est directement
-  consommable par `--forecasts` et par l'API M4 (colonnes M3 normalisées par
-  `inventory_intelligence/dataset_loader.py`).
+- **M2/M3 → PostgreSQL** : `scripts/import_dataset.py` valide puis importe
+  `dataset/` (produits, mouvements, demande nettoyée) et `results/`
+  (`previsions_m4.csv`, `metrics.csv`) ; c'est la source unique de vérité de
+  M1 et M4.
+- **M3 → M4** : les prévisions M3 persistées dans `previsions` alimentent
+  directement le moteur M4.
 - **M3 → M1** : les routes `/api/forecasts/*` servent les prévisions et
-  métriques réelles depuis `results/` (`forecast_service.py`).
-- **M4 → M5** : le tableau de bord, les pages Alertes et Recommandations
-  consomment l'API M4 ; la page Paramètres expose les seuils (`GET/PUT
-  /settings`) et le recalcul (`POST /run`).
+  métriques pré-calculées depuis `results/` (`forecast_service.py`) ; l'API
+  ne réentraîne pas les modèles à la volée.
+- **M4 → M5** : le tableau de bord, les pages Alertes, Recommandations et
+  Paramètres consomment l'API M4 authentifiée ; alertes, recommandations et
+  seuils sont persistés dans PostgreSQL et les décisions survivent aux
+  redémarrages.
 - **M1 → M5** : toutes les opérations métier (produits, référentiels,
   mouvements, utilisateurs, journal) passent par l'API M1.
-- **Auth** : optionnelle via `STOCK_REQUIRE_AUTH` (désactivée par défaut) ;
-  activée, elle impose la connexion et applique les permissions par rôle.
+- **Auth** : obligatoire par défaut (`STOCK_REQUIRE_AUTH=true`) ; connexion
+  par jeton Bearer et permissions par rôle appliquées dans les API M1/M4 et
+  l'interface.
