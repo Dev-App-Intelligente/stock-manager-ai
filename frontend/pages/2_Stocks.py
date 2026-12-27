@@ -2,10 +2,8 @@
 
 import pandas as pd
 import streamlit as st
-
 from services.api_client import ApiError, get_stock_state
 from services.ui import (
-    STATE_COLORS,
     STATE_LABELS,
     apply_theme,
     as_float,
@@ -17,7 +15,6 @@ from services.ui import (
     render_sidebar,
     show_flash,
 )
-
 
 st.set_page_config(page_title="Stocks | Stock Manager AI", layout="wide")
 apply_theme()

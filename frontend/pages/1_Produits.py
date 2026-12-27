@@ -2,7 +2,6 @@
 
 import pandas as pd
 import streamlit as st
-
 from services.api_client import (
     ApiError,
     archive_product,
@@ -19,7 +18,6 @@ from services.ui import (
     can,
     ensure_authenticated,
     format_money,
-    format_number,
     log_action,
     page_header,
     panel_title,
@@ -27,7 +25,6 @@ from services.ui import (
     set_flash,
     show_flash,
 )
-
 
 st.set_page_config(page_title="Produits | Stock Manager AI", layout="wide")
 apply_theme()

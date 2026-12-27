@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from app.core.security import create_token, hash_password
 from app.models.inventory import Utilisateur
 

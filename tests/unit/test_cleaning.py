@@ -47,3 +47,19 @@ def test_duplicates_after_description_harmonisation():
     ])
     out, _ = clean(df)
     assert len(out) == 2
+
+
+def test_incoherent_sign_rows_dropped():
+    # Une vente sans facture C à quantité négative (ajustement) et un avoir C
+    # à quantité positive (incohérent) ne doivent pas polluer la demande.
+    df = make([
+        ["1", "85048", "Ball", 5, D, 2.0, 1, "UK"],        # vente ok
+        ["2", "85048", "Ball", -4, D, 2.0, 1, "UK"],        # vente négative -> suppression
+        ["C3", "85048", "Ball", 3, D, 2.0, 1, "UK"],        # avoir positif -> suppression
+        ["C4", "85048", "Ball", -2, D, 2.0, 1, "UK"],       # avoir négatif -> retour ok
+    ])
+    out, rep = clean(df)
+    assert len(out) == 2
+    types = out.set_index("facture")["type"].to_dict()
+    assert types["1"] == "sortie"
+    assert types["C4"] == "retour"

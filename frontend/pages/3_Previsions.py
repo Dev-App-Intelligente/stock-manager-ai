@@ -2,16 +2,13 @@
 
 import pandas as pd
 import streamlit as st
-
 from services.api_client import (
     ApiError,
     generate_forecasts,
     get_forecast_metrics,
-    get_product_forecast,
 )
 from services.ui import (
     apply_theme,
-    as_float,
     ensure_authenticated,
     format_number,
     log_action,
@@ -20,7 +17,6 @@ from services.ui import (
     render_sidebar,
     show_flash,
 )
-
 
 st.set_page_config(page_title="Prévisions | Stock Manager AI", layout="wide")
 apply_theme()

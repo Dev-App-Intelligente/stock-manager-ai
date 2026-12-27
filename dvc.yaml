@@ -37,12 +37,13 @@ stages:
     - training
     outs:
     - artifacts/forecasting
-    - results/forecasting
+    - results/metrics.csv
+    - results/model_comparison.csv
   evaluation_modeles:
     cmd: python scripts/evaluate_dvc.py
     deps:
     - reports/validation_ml.json
-    - results/forecasting/metrics.csv
+    - results/metrics.csv
     - scripts/evaluate_dvc.py
     metrics:
     - reports/forecast_metrics.json:

@@ -121,15 +121,15 @@ def test_resume_coherent_avec_etat_detaille(client):
     resume = client.get("/stock/resume").json()
     assert resume["nb_produits"] == len(lignes)
     for etat in ("rupture", "critique", "a_commander", "surstock", "normal"):
-        assert resume[f"nb_{etat}"] == sum(1 for l in lignes if l["etat"] == etat), etat
-    assert resume["valeur_totale"] == pytest.approx(sum(l["valeur_stock"] for l in lignes), abs=0.01)
+        assert resume[f"nb_{etat}"] == sum(1 for ligne in lignes if ligne["etat"] == etat), etat
+    assert resume["valeur_totale"] == pytest.approx(sum(ligne["valeur_stock"] for ligne in lignes), abs=0.01)
 
 
 def test_etat_stock_filtre_par_etat(client, produit):
     client.post("/mouvements", json={"id_produit": produit["id"], "type": "sortie", "quantite": 100})
     ruptures = client.get("/stock/etat?etat=rupture").json()
-    assert "TEST-001" in [l["reference"] for l in ruptures]
-    assert all(l["etat"] == "rupture" for l in ruptures)
+    assert "TEST-001" in [ligne["reference"] for ligne in ruptures]
+    assert all(ligne["etat"] == "rupture" for ligne in ruptures)
     assert client.get("/stock/etat?etat=inconnu").status_code == 422
 
 
@@ -137,7 +137,7 @@ def test_produit_archive_exclu_des_indicateurs(client, produit):
     avant = client.get("/stock/resume").json()["nb_produits"]
     client.post(f"/produits/{produit['id']}/archiver")
     assert client.get("/stock/resume").json()["nb_produits"] == avant - 1
-    assert "TEST-001" not in [l["reference"] for l in client.get("/stock/etat").json()]
+    assert "TEST-001" not in [ligne["reference"] for ligne in client.get("/stock/etat").json()]
 
 
 # ---------------------------------------------------------------- Pagination et historique

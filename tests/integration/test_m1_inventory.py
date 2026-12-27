@@ -163,7 +163,7 @@ def test_historique_filtre_par_periode(client, produit):
 def test_etat_stock_selon_les_seuils(client, produit):
     def etat():
         lignes = client.get("/stock/etat").json()
-        return next(l["etat"] for l in lignes if l["reference"] == "TEST-001")
+        return next(ligne["etat"] for ligne in lignes if ligne["reference"] == "TEST-001")
 
     assert etat() == "normal"          # 100 : entre 30 et 200
     client.post("/mouvements", json={"id_produit": produit["id"], "type": "sortie", "quantite": 75})

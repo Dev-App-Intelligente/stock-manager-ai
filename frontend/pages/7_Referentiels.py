@@ -2,7 +2,6 @@
 
 import pandas as pd
 import streamlit as st
-
 from services.api_client import (
     ApiError,
     create_category,
@@ -25,7 +24,6 @@ from services.ui import (
     set_flash,
     show_flash,
 )
-
 
 st.set_page_config(page_title="Référentiels | Stock Manager AI", layout="wide")
 apply_theme()

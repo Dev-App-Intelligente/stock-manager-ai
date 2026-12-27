@@ -3,10 +3,8 @@
 from pathlib import Path
 from unittest.mock import patch
 
-from streamlit.testing.v1 import AppTest
-
 from services.api_client import ApiError
-
+from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = str(ROOT / "frontend" / "Home.py")

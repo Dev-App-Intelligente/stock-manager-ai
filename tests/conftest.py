@@ -46,9 +46,8 @@ _M1_DB_OK: bool | None = None
 
 
 def empreinte_base():
-    from sqlalchemy import text
-
     from app.database.session import engine
+    from sqlalchemy import text
 
     with engine.connect() as connexion:
         return tuple(connexion.execute(text(EMPREINTE_SQL)).one())
@@ -86,9 +85,8 @@ def base_reelle_inchangee():
 
 @pytest.fixture()
 def db_session():
-    from sqlalchemy.orm import Session
-
     from app.database.session import engine
+    from sqlalchemy.orm import Session
 
     connexion = engine.connect()
     transaction = connexion.begin()
@@ -104,10 +102,9 @@ def db_session():
 
 @pytest.fixture()
 def client(db_session):
-    from fastapi.testclient import TestClient
-
     from app.database.session import get_db
     from app.main import app
+    from fastapi.testclient import TestClient
 
     app.dependency_overrides[get_db] = lambda: db_session
     with TestClient(app) as c:

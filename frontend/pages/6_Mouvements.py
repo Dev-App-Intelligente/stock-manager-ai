@@ -4,7 +4,6 @@ from datetime import date, timedelta
 
 import pandas as pd
 import streamlit as st
-
 from services.api_client import (
     ApiError,
     create_movement,
@@ -26,7 +25,6 @@ from services.ui import (
     set_flash,
     show_flash,
 )
-
 
 st.set_page_config(page_title="Mouvements | Stock Manager AI", layout="wide")
 apply_theme()

@@ -48,8 +48,17 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     out = step("doublons après harmonisation supprimés", out.drop_duplicates())
 
     out["type"] = out["facture"].str.startswith("C").map({True: "retour", False: "sortie"})
+    # Cohérence signe / type de facture : dans Online Retail II un avoir (C...)
+    # porte une quantité NÉGATIVE et une vente une quantité positive. Une
+    # quantité nulle est éliminée, et les lignes dont le signe contredit le
+    # type (ajustement/cancellation sans avoir) sont supprimées puisqu'elles
+    # gonfleraient la demande.
+    signe = out["quantite"].map(lambda v: (v > 0) - (v < 0))
+    coherent = ((out["type"] == "retour") & (signe < 0)) | (
+        (out["type"] == "sortie") & (signe > 0)
+    )
+    out = step("quantités incohérentes avec la facture supprimées", out[coherent])
     out["quantite"] = out["quantite"].abs()
-    # quantité nulle ou ligne de vente à quantité négative sans facture C : déjà éliminées par le prix
     out = step("quantités nulles supprimées", out[out["quantite"] > 0])
 
     ventes = out.loc[out["type"] == "sortie", "quantite"]

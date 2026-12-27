@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from forecasting.data import future_index, infer_frequency
+from forecasting.interval import quantile_interval
 from forecasting.models.base import ForecastModel, ForecastOutput
 
 
@@ -22,10 +23,9 @@ class _ConstantBaseline(ForecastModel):
         self, mean: pd.Series, alpha: float
     ) -> tuple[pd.Series | None, pd.Series | None]:
         """Intervalle empirique à partir des résidus du modèle."""
-        if self.residuals_ is None or len(self.residuals_) < 2:
+        if self.residuals_ is None:
             return None, None
-        q_low, q_high = np.quantile(self.residuals_, [alpha / 2, 1 - alpha / 2])
-        return (mean + q_low).clip(lower=0.0), (mean + q_high).clip(lower=0.0)
+        return quantile_interval(mean, self.residuals_, alpha)
 
     def predict(
         self,
@@ -175,10 +175,10 @@ class CrostonModel(ForecastModel):
     ) -> ForecastOutput:
         index = future_index(self.y_.index[-1], horizon, self.freq_)
         mean = pd.Series(self.rate_, index=index, dtype=float)
-        q_low, q_high = np.quantile(self.residuals_, [alpha / 2, 1 - alpha / 2])
+        lower, upper = quantile_interval(mean, self.residuals_, alpha)
         return ForecastOutput(
             mean=mean,
-            lower=(mean + q_low).clip(lower=0.0),
-            upper=(mean + q_high).clip(lower=0.0),
+            lower=lower,
+            upper=upper,
             model_name=self.name,
         )

@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from support import AS_OF, make_forecasts, make_movements, make_product
 
 from inventory_intelligence.api.app import create_app
 from inventory_intelligence.config import Thresholds
 from inventory_intelligence.engine import StockIntelligenceEngine
 from inventory_intelligence.repository import InMemoryRepository
-from support import AS_OF, make_forecasts, make_movements, make_product
 
-CLOCK = lambda: datetime(2026, 6, 1, 9, 30, tzinfo=timezone.utc)  # noqa: E731
+CLOCK = lambda: datetime(2026, 6, 1, 9, 30, tzinfo=UTC)  # noqa: E731
 
 
 def _engine() -> StockIntelligenceEngine:

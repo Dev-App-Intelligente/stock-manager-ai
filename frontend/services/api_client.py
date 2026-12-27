@@ -7,7 +7,6 @@ from urllib.parse import quote
 import requests
 from dotenv import load_dotenv
 
-
 load_dotenv()
 API_BASE_URL = os.getenv("STOCK_API_URL", "http://localhost:8000").rstrip("/")
 M4_API_BASE_URL = os.getenv("M4_API_URL", "http://localhost:8001").rstrip("/")

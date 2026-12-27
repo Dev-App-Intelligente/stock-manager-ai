@@ -8,3 +8,6 @@ mlflow>=3.0
 pydantic>=2.0
 fastapi>=0.110
 uvicorn>=0.29
+# Dépendances directes déclarées explicitement (importées par les modules M3)
+scipy>=1.11
+pyyaml>=6.0

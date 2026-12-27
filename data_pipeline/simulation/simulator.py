@@ -66,7 +66,7 @@ def make_products(clean_df: pd.DataFrame, suppliers: pd.DataFrame) -> pd.DataFra
     # chaque catégorie travaille avec 2 fournisseurs
     sup_ids = suppliers["id"].tolist()
     cat_sup = {c: [sup_ids[(2 * i) % N_SUPPLIERS], sup_ids[(2 * i + 1) % N_SUPPLIERS]] for i, c in enumerate(cats)}
-    p["id_fournisseur"] = [cat_sup[c][_stable_int(r) % 2] for r, c in zip(p["reference"], p["categorie"])]
+    p["id_fournisseur"] = [cat_sup[c][_stable_int(r) % 2] for r, c in zip(p["reference"], p["categorie"], strict=False)]
     delai = suppliers.set_index("id")["delai_moyen"]
     jitter = np.array([(_stable_int(r + "d") % 7) - 3 for r in p["reference"]])  # -3..+3
     p["delai_livraison"] = np.maximum(1, p["id_fournisseur"].map(delai).to_numpy() + jitter).astype(int)

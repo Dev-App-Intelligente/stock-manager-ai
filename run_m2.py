@@ -1,10 +1,10 @@
 """Lance ingestion -> cleaning -> agrégation -> simulation et écrit les CSV dans data/processed/."""
-from data_pipeline.config import PROCESSED_DIR
-from data_pipeline.ingestion import load_raw
 from data_pipeline.cleaning import clean
-from data_pipeline.transformation import daily_demand, monthly_demand, weekly_demand
-from data_pipeline.simulation.simulator import run as simulate
+from data_pipeline.config import PROCESSED_DIR
 from data_pipeline.features import build_features
+from data_pipeline.ingestion import load_raw
+from data_pipeline.simulation.simulator import run as simulate
+from data_pipeline.transformation import daily_demand, monthly_demand, weekly_demand
 from data_pipeline.validation import assert_valid, validate_all
 
 PROCESSED_DIR.mkdir(parents=True, exist_ok=True)

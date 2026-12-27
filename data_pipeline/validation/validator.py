@@ -7,7 +7,10 @@ Le pipeline s'arrête si un contrôle échoue (voir `assert_valid`).
 """
 import pandas as pd
 
-TYPES = {"entree", "sortie", "retour", "ajustement"}
+# L'import PostgreSQL (scripts/import_anas.py / import_dataset.py) n'accepte
+# que trois types de mouvements pour l'archive M2 : le pipeline doit produire
+# uniquement ceux-là (ajustement / inventaire n'existe pas dans le dataset).
+TYPES = {"entree", "sortie", "retour"}
 DATE_MIN, DATE_MAX = pd.Timestamp("2009-12-01"), pd.Timestamp("2011-12-10")
 
 

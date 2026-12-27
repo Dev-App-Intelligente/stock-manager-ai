@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 from statistics import mean
 
-source = Path("results/forecasting/metrics.csv")
+source = Path("results/metrics.csv")
 validation = Path("reports/validation_ml.json")
 output = Path("reports/forecast_metrics.json")
 
@@ -18,7 +18,12 @@ if not successful:
     raise ValueError("Aucun entrainement valide.")
 
 data = json.loads(validation.read_text(encoding="utf-8"))
-total = data["produits_forecasting"]
+total = int(data.get("produits_forecasting") or 0) if isinstance(data, dict) else 0
+if total <= 0:
+    raise ValueError(
+        "reports/validation_ml.json ne contient pas 'produits_forecasting' "
+        "(nombre de produits à prévoir)."
+    )
 
 metrics = {
     "produits_disponibles": total,

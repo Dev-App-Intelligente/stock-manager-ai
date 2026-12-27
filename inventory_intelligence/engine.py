@@ -17,9 +17,10 @@ utilisable en memoire pour les tests.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
-from datetime import date, datetime, timezone
-from typing import Any, Callable
+from datetime import UTC, date, datetime
+from typing import Any
 
 from inventory_intelligence.alert_engine import build_alert, sort_alerts
 from inventory_intelligence.config import Thresholds
@@ -97,7 +98,7 @@ class StockIntelligenceEngine:
                 except (TypeError, ValueError):
                     thresholds = None
         self.thresholds = thresholds or Thresholds()
-        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._clock = clock or (lambda: datetime.now(UTC))
 
         self._analyses: dict[str, ProductAnalysis] = {}
         self._alerts: dict[str, Alert] = {}

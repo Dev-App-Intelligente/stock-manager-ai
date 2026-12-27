@@ -12,7 +12,6 @@ import streamlit as st
 from services import api_client
 from services.api_client import ApiError
 
-
 STYLE_FILE = Path(__file__).resolve().parents[1] / "assets" / "style.css"
 
 BRAND_MARK = """<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13L16 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m4.5 9.8 11.5 6.4 11.5-6.4M16 16.2V29M10 6.3l12 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>"""

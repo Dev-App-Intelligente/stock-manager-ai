@@ -22,9 +22,25 @@ COLUMN_MAP = {
     "Country": "pays",
 }
 
+# Période attendue du dataset Online Retail II (avec une marge de sécurité) :
+# une mauvaise lecture de format de date (« 01.12.2009 » lu comme janvier)
+# doit échouer bruyamment au lieu de décaler silencieusement toute la timeline.
+DATE_MIN, DATE_MAX = pd.Timestamp("2009-11-01"), pd.Timestamp("2012-03-01")
+
 
 class IngestionError(ValueError):
     """Fichier brut invalide (colonne absente, date illisible...)."""
+
+
+def _decode(path: Path) -> str:
+    """Lit le fichier texte en devinant l'encodage (UTF-8, puis Windows-1252)."""
+    raw = path.read_bytes()
+    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise IngestionError(f"Encodage non reconnu pour {path}")
 
 
 def load_raw(path: Path | str = RAW_FILE) -> pd.DataFrame:
@@ -38,7 +54,10 @@ def load_raw(path: Path | str = RAW_FILE) -> pd.DataFrame:
         sheets = pd.read_excel(path, sheet_name=None, dtype={"Invoice": str, "StockCode": str})
         df = pd.concat(sheets.values(), ignore_index=True)
     else:
-        df = pd.read_csv(path, dtype={"Invoice": str, "StockCode": str})
+        df = pd.read_csv(
+            pd.io.common.StringIO(_decode(path)),
+            dtype={"Invoice": str, "StockCode": str},
+        )
 
     missing = set(COLUMN_MAP) - set(df.columns)
     if missing:
@@ -50,6 +69,13 @@ def load_raw(path: Path | str = RAW_FILE) -> pd.DataFrame:
     bad_dates = int(df["date"].isna().sum())
     if bad_dates:
         raise IngestionError(f"{bad_dates} dates illisibles")
+    if df["date"].empty:
+        raise IngestionError("Le fichier brut ne contient aucune ligne")
+    if not (DATE_MIN <= df["date"].min() <= DATE_MAX and DATE_MIN <= df["date"].max() <= DATE_MAX):
+        raise IngestionError(
+            "Dates hors de la période attendue "
+            f"({df['date'].min()} .. {df['date'].max()}) : format de date probablement mal lu."
+        )
 
     df["quantite"] = pd.to_numeric(df["quantite"], errors="raise").astype("int64")
     df["prix_unitaire"] = pd.to_numeric(df["prix_unitaire"], errors="raise").astype("float64")

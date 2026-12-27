@@ -11,9 +11,9 @@ Transforme un ``ProductAnalysis`` en alerte exploitable :
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid5, NAMESPACE_URL
+from uuid import NAMESPACE_URL, uuid5
 
 from inventory_intelligence.config import Thresholds
 from inventory_intelligence.formatting import fmt_date, fmt_days, fmt_money, fmt_number
@@ -52,7 +52,7 @@ def build_alert(
         return None
 
     alert_type = _ALERT_TYPE_BY_STATUS[analysis.status]
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     message = compose_message(analysis, thresholds or Thresholds())
 
     return Alert(

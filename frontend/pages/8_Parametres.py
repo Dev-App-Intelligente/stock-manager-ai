@@ -2,7 +2,6 @@
 
 import pandas as pd
 import streamlit as st
-
 from services.api_client import (
     ApiError,
     get_m4_health,
@@ -22,7 +21,6 @@ from services.ui import (
     set_flash,
     show_flash,
 )
-
 
 st.set_page_config(page_title="Paramètres | Stock Manager AI", layout="wide")
 apply_theme()
@@ -96,7 +94,7 @@ with st.container(border=True):
         settings_values: dict[str, object] = {}
         for index in range(0, len(SETTING_FIELDS), 2):
             row = st.columns(2)
-            for column, spec in zip(row, SETTING_FIELDS[index : index + 2]):
+            for column, spec in zip(row, SETTING_FIELDS[index : index + 2], strict=False):
                 key, label, kind, minimum, maximum, step, help_text = spec
                 current = settings.get(key)
                 if kind == "int":

@@ -15,7 +15,7 @@ import csv
 import math
 import os
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -61,7 +61,7 @@ def _parse_date(value: str) -> date:
 
 def _parse_datetime(value: str | None) -> datetime:
     if not value:
-        return datetime.now(timezone.utc).replace(tzinfo=None)
+        return datetime.now(UTC).replace(tzinfo=None)
     text = value.strip().replace("Z", "+00:00")
     try:
         parsed = datetime.fromisoformat(text)
@@ -171,7 +171,7 @@ def generate_forecasts(
     requested = [str(item) for item in product_ids] if product_ids is not None else None
     filter_ids = set(requested) if requested is not None else None
     forecasts = _load_forecasts(filter_ids)
-    generated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    generated_at = datetime.now(UTC).replace(tzinfo=None)
     results: list[dict] = []
     errors: list[dict] = []
 

@@ -24,10 +24,10 @@ import os
 import secrets
 import sys
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Iterator
 
 ROOT = Path(__file__).resolve().parents[1]
 ZERO = Decimal("0")

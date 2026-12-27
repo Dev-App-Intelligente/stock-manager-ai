@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
+from support import AS_OF, make_forecasts, make_movements, make_product
 
 from inventory_intelligence.alert_engine import (
     alert_id_for,
@@ -15,10 +16,9 @@ from inventory_intelligence.alert_engine import (
 from inventory_intelligence.config import Thresholds
 from inventory_intelligence.schemas import AlertLevel, AlertStatus, AlertType, StockStatus
 from inventory_intelligence.stock_analysis import analyze_product
-from support import AS_OF, make_forecasts, make_movements, make_product
 
 CFG = Thresholds()
-NOW = datetime(2026, 6, 1, 8, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 6, 1, 8, 0, tzinfo=UTC)
 
 
 def _analyze(stock: float, daily: float, *, lead_time: int = 7, **kwargs):

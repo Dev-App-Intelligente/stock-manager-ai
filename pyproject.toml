@@ -16,5 +16,8 @@ exclude = [".venv", "notebooks", "results", "artifacts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-ignore = ["E501"]
+# E501: longueur de ligne (cosmétique) ; B008: `Depends(...)` dans les valeurs
+# par défaut FastAPI (idiomatique) ; UP042: énumérations `str, Enum` requises
+# par Pydantic.
+ignore = ["E501", "B008", "UP042"]
 

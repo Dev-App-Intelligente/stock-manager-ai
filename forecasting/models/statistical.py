@@ -57,12 +57,15 @@ class ExponentialSmoothingModel(ForecastModel):
         # avec une incertitude qui croît en sqrt(h).
         mean = self.model_.forecast(horizon)
         sigma = float(np.nanstd(np.asarray(self.model_.resid, dtype=float)))
+        if not np.isfinite(sigma) or sigma < 0:
+            # Série constante (pas de résidus exploitables) : prévision certaine.
+            sigma = 0.0
         z_value = float(norm.ppf(1 - alpha / 2))
         margin = z_value * sigma * np.sqrt(np.arange(1, horizon + 1))
         index = mean.index
         return ForecastOutput(
             mean=mean,
-            lower=pd.Series(mean.to_numpy() - margin, index=index),
+            lower=pd.Series(mean.to_numpy() - margin, index=index).clip(lower=0.0),
             upper=pd.Series(mean.to_numpy() + margin, index=index),
             model_name=self.name,
         )
@@ -143,7 +146,7 @@ class SarimaModel(ForecastModel):
         confidence = forecast.conf_int(alpha=alpha)
         return ForecastOutput(
             mean=forecast.predicted_mean,
-            lower=confidence.iloc[:, 0],
+            lower=confidence.iloc[:, 0].clip(lower=0.0),
             upper=confidence.iloc[:, 1],
             model_name=self.name,
         )

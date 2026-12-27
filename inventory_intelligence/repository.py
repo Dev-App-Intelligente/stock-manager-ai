@@ -25,12 +25,11 @@ from __future__ import annotations
 
 import csv
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Iterator, Protocol
-
-from typing import Any
+from typing import Any, Protocol
 
 from inventory_intelligence.schemas import (
     Alert,
@@ -142,7 +141,7 @@ class InMemoryRepository:
 
     # -- chargement CSV ---------------------------------------------------
     @classmethod
-    def from_directory(cls, directory: str | Path) -> "InMemoryRepository":
+    def from_directory(cls, directory: str | Path) -> InMemoryRepository:
         path = Path(directory)
         products = [
             Product.model_validate(_coerce_product(row))
@@ -164,7 +163,7 @@ class InMemoryRepository:
         products: list[dict],
         movements: list[dict] | None = None,
         forecasts: list[dict] | None = None,
-    ) -> "InMemoryRepository":
+    ) -> InMemoryRepository:
         return cls(
             _products=[Product.model_validate(p) for p in products],
             _movements=[Movement.model_validate(m) for m in (movements or [])],

@@ -4,7 +4,12 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import NotFoundError, commit_or_raise
 from app.models.inventory import Categorie, Fournisseur
-from app.schemas.referentiel import CategorieCreate, CategorieUpdate, FournisseurCreate, FournisseurUpdate
+from app.schemas.referentiel import (
+    CategorieCreate,
+    CategorieUpdate,
+    FournisseurCreate,
+    FournisseurUpdate,
+)
 
 
 # ----- Catégories -----

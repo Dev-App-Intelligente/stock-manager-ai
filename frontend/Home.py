@@ -2,7 +2,6 @@
 
 import pandas as pd
 import streamlit as st
-
 from services.api_client import (
     ApiError,
     get_health,
@@ -29,7 +28,6 @@ from services.ui import (
     refresh_icon,
     show_flash,
 )
-
 
 st.set_page_config(page_title="Tableau de bord | Stock Manager AI", layout="wide")
 apply_theme()

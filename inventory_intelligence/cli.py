@@ -33,9 +33,9 @@ from inventory_intelligence.repository import InMemoryRepository
 
 def build_engine(thresholds: Thresholds | None = None) -> StockIntelligenceEngine:
     """Construit le moteur branche sur PostgreSQL (meme source que l'API M4)."""
-    from inventory_intelligence.storage import PostgresRepository, PostgresStateStore
-
     import os
+
+    from inventory_intelligence.storage import PostgresRepository, PostgresStateStore
 
     repository = PostgresRepository(
         demand_source=os.getenv("M4_DEMAND_SOURCE", "auto").strip() or "auto"

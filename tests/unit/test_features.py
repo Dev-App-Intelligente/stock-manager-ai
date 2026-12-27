@@ -43,6 +43,15 @@ def test_days_since_last_sale_and_age():
 
 
 def test_products_independent():
-    a = make([10, 10, 10], ref="A"); b = make([1, 1, 1], ref="B")
+    a = make([10, 10, 10], ref="A")
+    b = make([1, 1, 1], ref="B")
     f = build_features(pd.concat([a, b], ignore_index=True))
     assert f[(f.reference_produit == "B") & (f.date == "2010-12-22")]["lag_1"].iloc[0] == 1
+
+
+def test_christmas_holidays_included():
+    # Noël et lendemain de Noël 2010 étaient fermés : la colonne est_ferie
+    # doit les marquer (le calendrier historique les omettait).
+    f = build_features(make([5] * 7, start="2010-12-22")).set_index("date")
+    assert f.loc["2010-12-25", "est_ferie"]
+    assert f.loc["2010-12-26", "est_ferie"]
