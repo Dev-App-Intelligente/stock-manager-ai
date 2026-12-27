@@ -62,6 +62,13 @@ div.stButton > button { border-radius: 9px; border: 1px solid var(--line); font-
 [data-testid="stVerticalBlockBorderWrapper"] { padding: .15rem; }
 [data-testid="stDataFrame"] { background: #fff; }
 
+.sidebar-user { display: flex; align-items: center; gap: .6rem; color: #e7eef8; font-size: .84rem; line-height: 1.25; margin-bottom: .9rem; }
+.sidebar-user small { color: #a9bdd6; font-size: .74rem; }
+.login-brand { margin-bottom: 1.2rem; }
+.login-brand .brand-lockup { color: var(--ink); font-size: 1.25rem; }
+[data-testid="stSidebar"] .sidebar-user strong { color: #ffffff; }
+[data-testid="stSidebar"] .profile-avatar { background: rgba(255,255,255,.16); color: #ffffff; }
+
 @media (max-width: 700px) {
   [data-testid="stMainBlockContainer"] { padding: 1.2rem 1rem; }
   .page-title { font-size: 1.65rem; }

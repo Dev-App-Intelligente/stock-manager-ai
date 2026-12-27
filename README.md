@@ -15,13 +15,13 @@ La branche `testing` regroupe l'ensemble des modules développés par l'équipe.
 | **M2 — Data Engineering** | Ingestion, nettoyage, agrégation, simulation, features et validation des données | Anas | `data_pipeline/`, `run_m2.py` | [docs/data/DATASET.md](docs/data/DATASET.md), [docs/data/DATA_CONTRACT.md](docs/data/DATA_CONTRACT.md) |
 | **M3 — Demand Forecasting** | Séries temporelles, modèles statistiques/ML, walk-forward, intervalles de confiance, MLflow, export prévisions | Alae | `forecasting/`, `scripts/generate_forecasts.py`, `results/` | [docs/modules/M3_README.md](docs/modules/M3_README.md) |
 | **M4 — Stock Intelligence & Decision Support** | Analyse des stocks, alertes, recommandations de réapprovisionnement, API REST, export CSV | Naoufal | `inventory_intelligence/` | [inventory_intelligence/README.md](inventory_intelligence/README.md), [docs/api/stock_intelligence.md](docs/api/stock_intelligence.md) |
-| **M5 — Interface & intégration** | Interface Streamlit (produits, stocks, prévisions, alertes, recommandations), client API, Docker UI | Taha | `frontend/` | [frontend/README.md](frontend/README.md), [docs/integration_matrix.md](docs/integration_matrix.md) |
+| **M5 — Interface & intégration** | Interface Streamlit, client API, auth/rôles/journal, Docker | Taha | `frontend/` | [frontend/README.md](frontend/README.md), [docs/integration_matrix.md](docs/integration_matrix.md), [docs/modules/M5_README.md](docs/modules/M5_README.md) |
 
 ## 2. Architecture et arborescence
 
 ```text
 stock-manager-ai/
-├── backend/                    # M1 : API FastAPI + SQLAlchemy (port 8000)
+├── backend/                    # M1 : API FastAPI + SQLAlchemy + routes M3, auth, journal (port 8000)
 ├── database/init/              # M1 : schéma SQL et données de démonstration
 ├── data_pipeline/              # M2 : pipeline de préparation des données
 ├── run_m2.py                   # M2 : point d'entrée du pipeline
@@ -29,12 +29,12 @@ stock-manager-ai/
 ├── scripts/                    # import M2, validation, entraînement et export M3
 ├── results/                    # M3 : métriques, comparaisons et prévisions pour M4
 ├── inventory_intelligence/     # M4 : moteur Stock Intelligence + API (port 8001)
-├── frontend/                   # M5 : application Streamlit (port 8501)
+├── frontend/                   # M5 : application Streamlit multipage (port 8501)
 ├── tests/                      # tests unitaires et d'intégration de tous les modules
 ├── docs/                       # documentation par module et contrats d'API
 ├── dataset/                    # dataset réel M2 local (ignoré par Git, ~230 Mo)
 ├── dvc.yaml / dvc.lock         # pipeline MLOps reproductible
-├── docker-compose.yml          # PostgreSQL, pgAdmin et interface Streamlit
+├── docker-compose.yml          # pile complète : db, api, m4, ui, pgadmin
 └── requirements*.txt           # dépendances par module
 ```
 
@@ -64,8 +64,9 @@ Copier la configuration locale :
 cp .env.example .env
 ```
 
-Variables principales : `DATABASE_URL`, `STOCK_API_URL` et `M4_API_URL`.
-Ne jamais committer le fichier `.env`.
+Variables principales : `DATABASE_URL`, `STOCK_API_URL`, `M4_API_URL`,
+`SECRET_KEY`, `STOCK_REQUIRE_AUTH`, `FORECAST_RESULTS_DIR`, `M4_DATASET_DIR`
+et `M4_FORECASTS_FILE`. Ne jamais committer le fichier `.env`.
 
 ## 4. Données M2
 
@@ -88,6 +89,24 @@ python run_m2.py
 
 ## 5. Lancement des services
 
+### 5.0 Pile complète avec Docker (recommandé)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+| Service | URL |
+|---|---|
+| Interface Streamlit | http://localhost:8501 |
+| API M1 + routes M3 | http://localhost:8000/docs |
+| API M4 | http://localhost:8001/docs |
+| pgAdmin | http://localhost:5050 |
+| PostgreSQL | `localhost:5433` |
+
+Le conteneur `m4` monte `./dataset` en lecture seule et consomme
+`results/previsions_m4.csv` ; le conteneur `api` embarque `results/`.
+
 ### 5.1 PostgreSQL et pgAdmin
 
 ```bash
@@ -105,9 +124,11 @@ python -m uvicorn app.main:app --reload
 ```
 
 Documentation Swagger : `http://localhost:8000/docs`. Les routes M3
-`/api/forecasts/*` sont déclarées dans le contrat ; elles répondent encore
-`501` tant que leur implémentation applicative finale n'est pas branchée.
-Les autres routes M1 sont décrites dans [backend/README.md](backend/README.md).
+`/api/forecasts/*` sont implémentées et lisent les résultats M3
+(`results/metrics.csv`, `results/previsions_m4.csv`, répertoire surchargeable
+via `FORECAST_RESULTS_DIR`). Les routes M1, d'authentification
+(`/auth/*`), utilisateurs (`/utilisateurs`) et journal (`/journal`) sont
+décrites dans [backend/README.md](backend/README.md).
 
 ### 5.3 API autonome M4 (port 8001)
 
@@ -129,6 +150,8 @@ python -m inventory_intelligence.cli \
   --forecasts results/previsions_m4.csv
 ```
 
+En mode API, définir `M4_DATASET_DIR=dataset` pour charger automatiquement le
+dataset réel ; sans ce dossier, le moteur utilise son jeu de démonstration.
 Le chargeur M4 accepte le format M3 (`id_produit, date_prevue,
 quantite_prevue, borne_inf, borne_sup, modele`) ainsi que le format
 canonique M4 (`product_id, date, quantity, lower, upper, model`). Détails dans
@@ -146,8 +169,12 @@ Ou en conteneur :
 docker compose up --build ui
 ```
 
-Variables utiles : `STOCK_API_URL=http://localhost:8000` et
-`M4_API_URL=http://localhost:8001`. Voir
+Variables utiles : `STOCK_API_URL=http://localhost:8000`,
+`M4_API_URL=http://localhost:8001` et `STOCK_REQUIRE_AUTH=false`.
+L'application couvre le tableau de bord, les produits, les stocks, les
+prévisions, les alertes, les recommandations, les mouvements, les
+référentiels, les paramètres M4 et l'administration (utilisateurs, rôles,
+journal). Voir [frontend/README.md](frontend/README.md) et
 [docs/integration_matrix.md](docs/integration_matrix.md).
 
 ## 6. Pipeline MLOps et prévisions M3
@@ -177,17 +204,17 @@ données simulées). Les tests d'intégration M1 nécessitent PostgreSQL démarr
 (`docker compose up -d db`) ; s'il est indisponible, ils sont automatiquement
 ignorés au profit des autres modules.
 
-## 8. Points d'intégration connus
+## 8. Points d'intégration
 
 - **M3 → M4** : l'export `results/previsions_m4.csv` est directement
-  consommable par `--forecasts` (colonnes M3 normalisées par
+  consommable par `--forecasts` et par l'API M4 (colonnes M3 normalisées par
   `inventory_intelligence/dataset_loader.py`).
-- **M4** : les API M4 et M1 tournent sur deux ports distincts (`8001` et
-  `8000`), conformément au client M5 ; le moteur M4 peut aussi être monté
-  dans le backend commun via ses routers FastAPI.
-- **M3 → M1** : les routes `/api/forecasts/*` existent dans le backend M1 mais
-  restent des placeholders `501` à brancher sur `ForecastService` et les
-  artefacts persistés (tâche d'intégration M5 restante).
-- **Frontend** : les pages Alertes et Recommandations consomment l'API M4 ; la
-  page Prévisions affiche un message explicite tant que les routes M3 ne sont
-  pas branchées.
+- **M3 → M1** : les routes `/api/forecasts/*` servent les prévisions et
+  métriques réelles depuis `results/` (`forecast_service.py`).
+- **M4 → M5** : le tableau de bord, les pages Alertes et Recommandations
+  consomment l'API M4 ; la page Paramètres expose les seuils (`GET/PUT
+  /settings`) et le recalcul (`POST /run`).
+- **M1 → M5** : toutes les opérations métier (produits, référentiels,
+  mouvements, utilisateurs, journal) passent par l'API M1.
+- **Auth** : optionnelle via `STOCK_REQUIRE_AUTH` (désactivée par défaut) ;
+  activée, elle impose la connexion et applique les permissions par rôle.

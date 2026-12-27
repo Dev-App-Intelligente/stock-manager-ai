@@ -1,13 +1,15 @@
-# Backend – Module M1 Inventory Management
+# Backend – Module M1 Inventory Management (+ routes M3, auth et journal)
 
-API FastAPI de gestion des produits, catégories, fournisseurs, mouvements et état du stock.
+API FastAPI de gestion des produits, catégories, fournisseurs, mouvements et
+état du stock, complétée par les routes de prévision M3, l'authentification,
+la gestion des utilisateurs et le journal d'activité.
 
 ## Installation
 
 ```bash
 cd backend
 python -m venv venv
-venv\Scripts\activate            # Windows   (Linux/Mac : source venv/bin/activate)
+source venv/bin/activate         # Windows : venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -15,6 +17,7 @@ Le fichier `.env` à la racine du projet doit contenir :
 
 ```
 DATABASE_URL=postgresql://stock_user:VOTRE_MOT_DE_PASSE@localhost:5433/stock_db
+SECRET_KEY=une_cle_secrete
 ```
 
 Le conteneur Docker `stock_db` publie PostgreSQL sur le port **5433** de l'hôte
@@ -39,9 +42,12 @@ Depuis la racine du projet :
 pytest -v
 ```
 
-Les tests utilisent la base `stock_db`, mais chaque test est annulé à la fin : les données ne sont pas modifiées.
+Les tests d'intégration utilisent la base `stock_db` et annulent leurs
+modifications à la fin : les données ne sont pas altérées.
 
 ## Endpoints
+
+### Référentiel et stock (M1)
 
 | Méthode | URL | Rôle |
 |---|---|---|
@@ -55,13 +61,42 @@ Les tests utilisent la base `stock_db`, mais chaque test est annulé à la fin :
 | GET, PUT, DELETE | /categories/{id} | Détail, modifier, supprimer |
 | GET, POST | /fournisseurs | Lister, créer |
 | GET, PUT, DELETE | /fournisseurs/{id} | Détail, modifier, désactiver |
-| GET | /mouvements | Historique (filtres : id_produit, type, date_debut, date_fin) |
+| GET | /mouvements | Historique (filtres : id_produit, type, date_debut, date_fin, limit, offset) |
+| GET | /mouvements/{id} | Détail d'un mouvement |
 | POST | /mouvements | Enregistrer une entrée, sortie, retour ou ajustement |
 | GET | /stock/etat | État de chaque produit (rupture, critique, a_commander, surstock, normal) |
 | GET | /stock/resume | Indicateurs globaux pour le tableau de bord |
-| POST | /api/forecasts/generate | Contrat M3 de génération de prévisions (placeholder 501 en attente du branchement M3/M5) |
-| GET | /api/forecasts/metrics | Contrat M3 des métriques de prévision (placeholder 501) |
-| GET | /api/forecasts/{product_id} | Contrat M3 de prévision d'un produit (placeholder 501) |
+
+### Prévisions M3 (implémentées)
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| POST | /api/forecasts/generate | Génère les prévisions pour un ou plusieurs produits (`product_ids`, `horizon`, `freq`) |
+| GET | /api/forecasts/metrics | Métriques M3 par produit (`product_id` optionnel) |
+| GET | /api/forecasts/{product_id} | Prévision d'un produit (`horizon` optionnel) |
+
+Les routes lisent `results/metrics.csv` et `results/previsions_m4.csv`
+(répertoire surchargeable via `FORECAST_RESULTS_DIR`). Elles renvoient
+`503` si les résultats M3 sont absents et `404` si le produit est inconnu.
+
+### Authentification, utilisateurs et journal (F27, F28)
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| POST | /auth/login | Connexion (`email`, `password`) → jeton Bearer HMAC + utilisateur |
+| GET | /auth/me | Profil de l'utilisateur authentifié (`Authorization: Bearer ...`) |
+| GET | /utilisateurs | Liste des utilisateurs |
+| POST | /utilisateurs | Créer un utilisateur (`nom`, `email`, `password`, `role`, `actif`) |
+| PUT | /utilisateurs/{id} | Modifier un utilisateur (mot de passe facultatif) |
+| GET | /journal | Journal d'activité (filtres : `action`, `entite`, `id_utilisateur`, `limit`, `offset`) |
+| POST | /journal | Ajouter une entrée au journal |
+
+Rôles disponibles : `admin`, `gestionnaire_stock`, `responsable_achats`,
+`direction`. Les mots de passe sont hachés en bcrypt ; les jetons sont signés
+avec `SECRET_KEY` (durée `TOKEN_TTL_SECONDS`, 12 h par défaut).
+
+Comptes de démonstration (`admin123`) : `admin@stock.local`,
+`gestionnaire@stock.local`, `achats@stock.local`, `direction@stock.local`.
 
 ## Règles de gestion
 
@@ -77,10 +112,10 @@ Les tests utilisent la base `stock_db`, mais chaque test est annulé à la fin :
 ```
 backend/app/
 ├── main.py            point d'entrée, gestion des erreurs
-├── core/              configuration (.env) et erreurs métier
+├── core/              configuration (.env), erreurs métier et sécurité (jetons bcrypt/HMAC)
 ├── database/          connexion SQLAlchemy
 ├── models/            modèles des tables
 ├── schemas/           validation des données (Pydantic)
-├── services/          logique métier
+├── services/          logique métier et lecture des résultats M3
 └── api/               endpoints FastAPI
 ```

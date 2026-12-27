@@ -5,10 +5,13 @@ Routes montees sous ``/api/v1/stock-intelligence``.
 
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from fastapi import APIRouter, Depends, Query
 
 from inventory_intelligence.api.deps import get_engine
-from inventory_intelligence.api.requests import RunRequest
+from inventory_intelligence.api.requests import RunRequest, ThresholdsUpdate
+from inventory_intelligence.config import Thresholds
 from inventory_intelligence.engine import StockIntelligenceEngine
 from inventory_intelligence.schemas import Kpis, ProductAnalysis, RunResult, StockStatus
 
@@ -18,6 +21,25 @@ router = APIRouter(prefix="/api/v1/stock-intelligence", tags=["Stock Intelligenc
 @router.get("/kpis", response_model=Kpis, summary="Indicateurs du tableau de bord")
 def get_kpis(engine: StockIntelligenceEngine = Depends(get_engine)) -> Kpis:
     return engine.kpis()
+
+
+@router.get("/settings", summary="Seuils d'alerte et paramètres du moteur")
+def get_settings(engine: StockIntelligenceEngine = Depends(get_engine)) -> dict:
+    return asdict(engine.thresholds)
+
+
+@router.put("/settings", summary="Modifier les seuils d'alerte (F26) et recalculer")
+def update_settings(
+    payload: ThresholdsUpdate,
+    engine: StockIntelligenceEngine = Depends(get_engine),
+) -> dict:
+    current = asdict(engine.thresholds)
+    changes = payload.model_dump(exclude_none=True)
+    current.update(changes)
+    engine.thresholds = Thresholds.from_overrides(**current)
+    as_of = engine.kpis().as_of
+    engine.run(as_of=as_of)
+    return asdict(engine.thresholds)
 
 
 @router.get(

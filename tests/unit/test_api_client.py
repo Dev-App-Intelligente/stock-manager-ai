@@ -253,3 +253,155 @@ def test_m4_connection_error_is_wrapped():
     ):
         with pytest.raises(api_client.ApiError, match="Impossible de contacter l'API M4"):
             api_client.get_m4_kpis()
+
+
+def test_m4_settings_get_and_update():
+    settings = {"service_level": 0.95, "max_coverage_days": 60.0}
+    with patch.object(api_client.requests, "request", return_value=FakeResponse(payload=settings)) as request:
+        assert api_client.get_m4_settings() == settings
+    request.assert_called_once_with(
+        "GET",
+        "http://m4.test/api/v1/stock-intelligence/settings",
+        params=None,
+        json=None,
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+    with patch.object(api_client.requests, "request", return_value=FakeResponse(payload=settings)) as request:
+        assert api_client.update_m4_settings({"service_level": 0.9}) == settings
+    request.assert_called_once_with(
+        "PUT",
+        "http://m4.test/api/v1/stock-intelligence/settings",
+        params=None,
+        json={"service_level": 0.9},
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+
+def test_update_m4_alert_status_accepts_traitee():
+    with patch.object(api_client.requests, "request", return_value=FakeResponse(payload={})) as request:
+        api_client.update_m4_alert_status("AL-1", "TRAITEE", comment="Fait")
+    request.assert_called_once_with(
+        "PATCH",
+        "http://m4.test/api/v1/alerts/AL-1/status",
+        params=None,
+        json={"status": "TRAITEE", "comment": "Fait"},
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+
+def test_movements_filters_and_creation():
+    with patch.object(api_client.requests, "get", return_value=FakeResponse(payload=[])) as get:
+        api_client.get_movements(
+            id_produit=2,
+            type_mouvement="sortie",
+            date_debut="2026-01-01",
+            date_fin="2026-01-31",
+            limit=50,
+            offset=10,
+        )
+    get.assert_called_once_with(
+        "http://m1.test/mouvements",
+        params={
+            "limit": 50,
+            "offset": 10,
+            "id_produit": 2,
+            "type": "sortie",
+            "date_debut": "2026-01-01",
+            "date_fin": "2026-01-31",
+        },
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+    payload = {"id_produit": 2, "type": "entree", "quantite": 5, "date_mouvement": "2026-01-01T00:00:00"}
+    created = {"id": 12, "stock_produit_apres": 15}
+    with patch.object(api_client.requests, "post", return_value=FakeResponse(payload=created)) as post:
+        assert api_client.create_movement(payload) == created
+    post.assert_called_once_with("http://m1.test/mouvements", json=payload, timeout=api_client.TIMEOUT_SECONDS)
+
+
+def test_login_and_bearer_headers():
+    response_payload = {"access_token": "tok", "user": {"id": 1, "role": "admin"}}
+    with patch.object(api_client.requests, "post", return_value=FakeResponse(payload=response_payload)) as post:
+        assert api_client.login("admin@stock.local", "admin123") == response_payload
+    post.assert_called_once_with(
+        "http://m1.test/auth/login",
+        json={"email": "admin@stock.local", "password": "admin123"},
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+    api_client.set_auth_token("tok")
+    try:
+        with patch.object(api_client.requests, "get", return_value=FakeResponse(payload=[])) as get:
+            api_client.get_products()
+        get.assert_called_once_with(
+            "http://m1.test/produits",
+            params=None,
+            timeout=api_client.TIMEOUT_SECONDS,
+            headers={"Authorization": "Bearer tok"},
+        )
+        with patch.object(api_client.requests, "get", return_value=FakeResponse(payload={"id": 1})) as get:
+            api_client.get_me()
+        get.assert_called_once_with(
+            "http://m1.test/auth/me",
+            headers={"Authorization": "Bearer tok"},
+            timeout=api_client.TIMEOUT_SECONDS,
+        )
+        with patch.object(api_client.requests, "get", return_value=FakeResponse(payload={"id": 1})) as get:
+            api_client.get_me("other")
+        get.assert_called_once_with(
+            "http://m1.test/auth/me",
+            headers={"Authorization": "Bearer other"},
+            timeout=api_client.TIMEOUT_SECONDS,
+        )
+    finally:
+        api_client.set_auth_token(None)
+
+
+def test_users_and_journal_calls():
+    users = [{"id": 1, "email": "admin@stock.local"}]
+    with patch.object(api_client.requests, "get", return_value=FakeResponse(payload=users)) as get:
+        assert api_client.get_users() == users
+    get.assert_called_once_with("http://m1.test/utilisateurs", params=None, timeout=api_client.TIMEOUT_SECONDS)
+
+    created = {"id": 2, "email": "new@stock.local"}
+    payload = {"nom": "Nouveau", "email": "new@stock.local", "password": "secret1", "role": "gestionnaire_stock"}
+    with patch.object(api_client.requests, "post", return_value=FakeResponse(payload=created)) as post:
+        assert api_client.create_user(payload) == created
+    post.assert_called_once_with("http://m1.test/utilisateurs", json=payload, timeout=api_client.TIMEOUT_SECONDS)
+
+    updated = {"id": 2, "actif": False}
+    with patch.object(api_client.requests, "put", return_value=FakeResponse(payload=updated)) as put:
+        assert api_client.update_user(2, {"actif": False}) == updated
+    put.assert_called_once_with(
+        "http://m1.test/utilisateurs/2", json={"actif": False}, timeout=api_client.TIMEOUT_SECONDS
+    )
+
+    entries = [{"id": 1, "action": "CREATION_PRODUIT"}]
+    with patch.object(api_client.requests, "get", return_value=FakeResponse(payload=entries)) as get:
+        assert api_client.get_journal(action="CREATION_PRODUIT", limit=20) == entries
+    get.assert_called_once_with(
+        "http://m1.test/journal",
+        params={"limit": 20, "action": "CREATION_PRODUIT"},
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+    entry = {"id": 5, "action": "TEST"}
+    with patch.object(api_client.requests, "post", return_value=FakeResponse(payload=entry)) as post:
+        assert api_client.log_action("TEST", "produit", id_entite=3, details={"x": 1}, id_utilisateur=2) == entry
+    post.assert_called_once_with(
+        "http://m1.test/journal",
+        json={"action": "TEST", "entite": "produit", "id_entite": 3, "details": {"x": 1}, "id_utilisateur": 2},
+        timeout=api_client.TIMEOUT_SECONDS,
+    )
+
+
+def test_empty_success_body_returns_empty_dict():
+    class EmptyResponse(FakeResponse):
+        def json(self):
+            raise ValueError("vide")
+
+    with patch.object(api_client.requests, "get", return_value=FakeResponse(payload={"ok": 1})):
+        assert api_client.get_health() == {"ok": 1}
+    with patch.object(api_client.requests, "post", return_value=EmptyResponse(payload=None, content=b"")):
+        assert api_client.create_product({"reference": "X"}) == {}

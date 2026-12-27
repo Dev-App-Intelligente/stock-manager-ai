@@ -1,6 +1,8 @@
-# Stock Manager AI — Application & intégration
+# Stock Manager AI — Application & intégration (M5)
 
-Branche de travail de Taha El RHAYYATE (M5) : interface Streamlit, client d'API et intégration progressive des modules.
+Interface Streamlit multipage, client d'API complet et conteneurisation de
+bout en bout reliant les modules M1 (PostgreSQL/FastAPI), M3 (prévisions) et
+M4 (Stock Intelligence).
 
 ## Structure
 
@@ -8,50 +10,77 @@ Branche de travail de Taha El RHAYYATE (M5) : interface Streamlit, client d'API 
 frontend/
 ├── Dockerfile              # Image de l'interface Streamlit
 ├── Home.py                 # Tableau de bord
-├── pages/                  # Écrans Streamlit
-└── services/api_client.py  # Communication avec FastAPI
+├── pages/                  # 9 écrans : Produits, Stocks, Prévisions, Alertes,
+│                           # Recommandations, Mouvements, Référentiels,
+│                           # Paramètres, Administration
+├── services/api_client.py  # Communication avec les API M1/M3 (~8000) et M4 (~8001)
+├── services/ui.py          # Thème, formatage, auth/rôles, flash, journalisation
+└── assets/style.css        # Thème partagé
 
+backend/                    # API M1 : produits, mouvements, stock, référentiels,
+                            # prévisions M3, auth/utilisateurs/journal
+inventory_intelligence/     # API M4 : KPI, alertes, recommandations, seuils
+docker-compose.yml          # Pile complète : db, api, m4, ui, pgadmin
 tests/unit/                 # Tests client API et pages (sans service démarré)
-docs/integration_matrix.md  # Contrats, endpoints et clés produit à harmoniser
-docker-compose.yml          # Lancement de l'interface en conteneur
+docs/integration_matrix.md  # Contrats et état d'intégration
 ```
 
-Le backend M1 fourni par Rania est actuellement utilisé comme référence externe ; il n'est pas copié dans cette branche. Le frontend s'appuie sur son contrat documenté : `/health`, `/produits`, `/stock/resume` et `/stock/etat`.
+## Couverture fonctionnelle
 
-## Démarrer l'interface
+- **F1–F5** : catalogue produits, mouvements, référentiels, état des stocks.
+- **F6–F11** : prévisions M3 réelles (`/api/forecasts/*`) lues depuis
+  `results/metrics.csv` et `results/previsions_m4.csv`.
+- **F12–F21** : alertes, recommandations, regroupement fournisseur, export
+  CSV, validation/rejet, seuils d'alerte M4 (`GET/PUT /settings`).
+- **F22–F26** : tableau de bord M1/M4, priorités, paramètres et recalcul.
+- **F27–F28** : authentification par jeton, permissions par rôle, gestion des
+  utilisateurs et journal d'activité.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r frontend/requirements.txt
-$env:STOCK_API_URL = "http://localhost:8000"
-streamlit run frontend/Home.py
+## Démarrer la pile complète avec Docker
+
+```bash
+cp .env.example .env
+docker compose up -d --build
 ```
 
-Le backend FastAPI doit être lancé séparément sur l'adresse configurée par `STOCK_API_URL`.
-Les pages Alertes et Recommandations utilisent temporairement l'API de démonstration M4, configurée par `M4_API_URL` (par défaut `http://localhost:8001`). Ses CSV ne sont pas encore synchronisés avec PostgreSQL M1.
+| Service | URL |
+|---|---|
+| Interface Streamlit | http://localhost:8501 |
+| API M1 + routes M3 | http://localhost:8000/docs |
+| API M4 | http://localhost:8001/docs |
+| pgAdmin | http://localhost:5050 |
 
-## Lancer l'interface avec Docker
+Le conteneur `m4` monte `./dataset` en lecture seule et charge les prévisions
+`results/previsions_m4.csv` ; s'il est absent, il bascule sur son jeu de
+démonstration. Le conteneur `api` embarque `results/`.
 
-```powershell
-docker compose up --build ui
+## Démarrer sans Docker
+
+```bash
+docker compose up -d db
+cd backend && uvicorn app.main:app --reload            # port 8000
+python -m uvicorn inventory_intelligence.api.app:app --port 8001  # M4
+streamlit run frontend/Home.py                          # port 8501
 ```
 
-Le conteneur `ui` expose Streamlit sur `http://localhost:8501` et contacte les API de l'hôte via `host.docker.internal` (`DOCKER_STOCK_API_URL` et `DOCKER_M4_API_URL` pour les surcharger). Les services PostgreSQL et backend seront ajoutés au `docker-compose.yml` après fusion des branches M1/M3/M4.
+Variables principales : `STOCK_API_URL`, `M4_API_URL`, `STOCK_REQUIRE_AUTH`,
+`SECRET_KEY`, `M4_DATASET_DIR`, `M4_FORECASTS_FILE`, `FORECAST_RESULTS_DIR`.
+Ne jamais committer `.env`.
 
-## Configuration
+## Authentification
 
-Copier `.env.example` en `.env` pour documenter localement l'adresse de l'API. Ne jamais committer `.env` ni les secrets.
+`STOCK_REQUIRE_AUTH=false` par défaut (accès local sans connexion, utilisé par
+les tests). Avec `STOCK_REQUIRE_AUTH=true`, la connexion est obligatoire et les
+permissions par rôle sont appliquées dans l'interface. Comptes de démonstration
+(`admin123`) : `admin@stock.local`, `gestionnaire@stock.local`,
+`achats@stock.local`, `direction@stock.local`.
 
 ## Tests
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest
+```bash
+python -m pytest -o addopts='' tests -q
 ```
 
-Les tests simulent les réponses HTTP : aucun service ni base de données ne doit être démarré.
-
-## Travail Git
-
-Les changements sont développés sur une branche dédiée, testés, puis proposés par Pull Request. Les documents de référence personnels ne font pas partie du dépôt.
+Les tests frontend simulent les réponses HTTP ; aucun service ni base de
+données n'est requis. Les tests d'intégration M1 utilisent PostgreSQL
+(`docker compose up -d db`).

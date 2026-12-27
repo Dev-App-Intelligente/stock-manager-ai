@@ -3,9 +3,34 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
+
+
+class Utilisateur(Base):
+    __tablename__ = "utilisateurs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nom: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str] = mapped_column(String(150), unique=True)
+    mot_de_passe_hache: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(30))
+    actif: Mapped[bool] = mapped_column(Boolean, default=True)
+    date_creation: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class JournalAction(Base):
+    __tablename__ = "journal_actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    id_utilisateur: Mapped[int | None] = mapped_column(ForeignKey("utilisateurs.id"))
+    action: Mapped[str] = mapped_column(String(50))
+    entite: Mapped[str] = mapped_column(String(50))
+    id_entite: Mapped[int | None] = mapped_column(Integer)
+    details: Mapped[dict | None] = mapped_column(JSONB)
+    date_action: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class Categorie(Base):

@@ -14,3 +14,11 @@ README.md
 pytest.ini
 requirements-dev.txt
 docker-compose.yml
+dataset
+data
+mlartifacts
+reports
+data_pipeline
+forecasting
+notebooks
+
