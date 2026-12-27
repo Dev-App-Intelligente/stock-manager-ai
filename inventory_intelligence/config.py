@@ -77,7 +77,7 @@ class Thresholds:
     """Echelle monetaire utilisee pour normaliser l'impact financier."""
 
     @classmethod
-    def from_overrides(cls, **overrides: object) -> "Thresholds":
+    def from_overrides(cls, **overrides: object) -> Thresholds:
         """Construit des seuils en surchargeant uniquement les champs connus."""
         known = {f.name for f in fields(cls)}
         unknown = set(overrides) - known

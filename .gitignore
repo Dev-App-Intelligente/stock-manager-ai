@@ -1,33 +1,52 @@
 # Python
 __pycache__/
 *.py[cod]
+*.pyc
 *.egg-info/
 .venv/
 venv/
 env/
 
-# Configuration et secrets locaux
-.env
-.env.*
-!.env.example
-
-# Outils / sorties locales
+# Tests / cache / outils
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 .ipynb_checkpoints/
 .coverage
 htmlcov/
-.streamlit/secrets.toml
-*.log
-.DS_Store
 
-# Données locales, mappings et artefacts
-data/raw/
-data/mapping_produits.csv
-dataset/
-artifacts/
+# Configuration et secrets locaux
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# IDE
+.vscode/
+.idea/
+
+# MLflow local (base SQLite, artefacts et suivis)
 mlflow.db
 mlflow.db-*
 mlartifacts/
 mlruns/
+
+# Données locales / volumineuses (~230 Mo, dont un CSV > 100 Mo)
+dataset/
+data/dataset/
+data/raw/
+data/raw/*.csv
+data/processed/*.csv
+data/processed/*.zip
+data/mapping_produits.csv
+
+# Artefacts modèles
+artifacts/
+
+# Résultats générés
+results/figures/
+
+# Système / logs
+.DS_Store
+Thumbs.db
+*.log

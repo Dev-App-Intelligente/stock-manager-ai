@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
+from support import AS_OF, make_forecasts, make_movements, make_product
 
 from inventory_intelligence.config import Thresholds
 from inventory_intelligence.replenishment import (
@@ -13,10 +14,9 @@ from inventory_intelligence.replenishment import (
 )
 from inventory_intelligence.schemas import RecommendationStatus, StockStatus, Urgency
 from inventory_intelligence.stock_analysis import analyze_product
-from support import AS_OF, make_forecasts, make_movements, make_product
 
 CFG = Thresholds()
-NOW = datetime(2026, 6, 1, 8, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 6, 1, 8, 0, tzinfo=UTC)
 
 
 def _recommendation(stock: float, daily: float, **product_overrides):

@@ -106,3 +106,23 @@ def test_prepare_exog_returns_none_without_optional_columns():
     )
     assert prepare_exog(frame, "P1", pd.date_range("2024-01-01", periods=1)) is None
 
+
+
+def test_prepare_series_weekly_aggregates_sum_not_reindex():
+    # Semaine complète du lundi 2024-01-01 au dimanche 2024-01-07 : 1 unité par jour.
+    dates = pd.date_range("2024-01-01", periods=7, freq="D")
+    frame = pd.DataFrame({"product_id": "P1", "date": dates, "demand": 1.0})
+    series = prepare_series(frame, product_id="P1", freq="W")
+    assert len(series) == 1
+    assert series.iloc[0] == 7.0  # somme des 7 jours, pas 1 seul jour
+
+
+def test_prepare_series_monthly_aggregates_sum():
+    dates = pd.date_range("2024-01-01", periods=4, freq="D").append(
+        pd.DatetimeIndex([pd.Timestamp("2024-02-01")])
+    )
+    frame = pd.DataFrame({"product_id": "P1", "date": dates, "demand": [1, 1, 1, 1, 5]})
+    series = prepare_series(frame, product_id="P1", freq="MS")
+    assert list(series.index.month) == [1, 2]
+    assert series.iloc[0] == 4.0
+    assert series.iloc[1] == 5.0

@@ -6,10 +6,11 @@ parfaitement reproductibles, quel que soit le jour d'execution des tests.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from support import AS_OF, make_forecasts
 
 from inventory_intelligence.config import Thresholds
 from inventory_intelligence.engine import StockIntelligenceEngine
@@ -21,7 +22,6 @@ from inventory_intelligence.schemas import (
     RecommendationStatus,
     StockStatus,
 )
-from support import AS_OF, make_forecasts, make_movements, make_product
 
 EXPECTED_STATUS = {
     "CIM-50": "OK",
@@ -34,7 +34,7 @@ EXPECTED_STATUS = {
     "RAB-OLD": "SURSTOCK",
 }
 
-CLOCK = lambda: datetime(2026, 6, 1, 9, 30, tzinfo=timezone.utc)  # noqa: E731
+CLOCK = lambda: datetime(2026, 6, 1, 9, 30, tzinfo=UTC)  # noqa: E731
 
 
 @pytest.fixture

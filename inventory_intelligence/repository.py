@@ -1,11 +1,11 @@
 """Acces aux donnees pour le module M4.
 
-Le moteur ne connait que le protocole ``DataRepository``. En developpement, on
-utilise ``InMemoryRepository`` alimente par des CSV (jeu de demonstration ou
-adaptateur du dataset M2, voir ``dataset_loader.py``). En production, M1
-branchera une implementation SQLAlchemy sur PostgreSQL sans modifier le moteur.
+Le moteur ne connait que le protocole ``DataRepository``. En production,
+``PostgresRepository`` (``storage.py``) lit PostgreSQL. ``InMemoryRepository``
+alimente par des CSV (adaptateur ``dataset_loader.py`` ou fixtures de test)
+sert aux tests et au diagnostic hors base.
 
-Contrats attendus (colonnes des CSV de demonstration) :
+Contrats attendus (colonnes des CSV au format M4) :
 
 ``products.csv``
     id, reference, designation, category, supplier_id, supplier_name,
@@ -25,12 +25,19 @@ from __future__ import annotations
 
 import csv
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Iterator, Protocol
+from typing import Any, Protocol
 
-from inventory_intelligence.schemas import ForecastPoint, Movement, Product
+from inventory_intelligence.schemas import (
+    Alert,
+    ForecastPoint,
+    Movement,
+    Product,
+    Recommendation,
+)
 
 
 class DataRepository(Protocol):
@@ -43,6 +50,22 @@ class DataRepository(Protocol):
     def movements(self, product_id: str | None = None) -> list[Movement]: ...
 
     def forecasts(self, product_id: str | None = None) -> list[ForecastPoint]: ...
+
+
+class StateStore(Protocol):
+    """Persistance optionnelle des alertes, recommandations et parametres M4."""
+
+    def load_alerts(self) -> list[Alert]: ...
+
+    def save_alerts(self, alerts: list[Alert]) -> None: ...
+
+    def load_recommendations(self) -> list[Recommendation]: ...
+
+    def save_recommendations(self, recommendations: list[Recommendation]) -> None: ...
+
+    def load_settings(self) -> dict[str, Any] | None: ...
+
+    def save_settings(self, settings: dict[str, Any], user_id: int | None = None) -> None: ...
 
 
 @dataclass
@@ -118,7 +141,7 @@ class InMemoryRepository:
 
     # -- chargement CSV ---------------------------------------------------
     @classmethod
-    def from_directory(cls, directory: str | Path) -> "InMemoryRepository":
+    def from_directory(cls, directory: str | Path) -> InMemoryRepository:
         path = Path(directory)
         products = [
             Product.model_validate(_coerce_product(row))
@@ -140,7 +163,7 @@ class InMemoryRepository:
         products: list[dict],
         movements: list[dict] | None = None,
         forecasts: list[dict] | None = None,
-    ) -> "InMemoryRepository":
+    ) -> InMemoryRepository:
         return cls(
             _products=[Product.model_validate(p) for p in products],
             _movements=[Movement.model_validate(m) for m in (movements or [])],

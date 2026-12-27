@@ -3,8 +3,8 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from forecasting.train import TrainConfig, train_all
 from forecasting.mlflow_tracking import dataset_fingerprint
+from forecasting.train import TrainConfig, train_all
 
 # Chargement des parametres DVC
 params = yaml.safe_load(
@@ -39,7 +39,7 @@ config = TrainConfig(
     walk_forward_horizon=params["fold_horizon"],
     random_state=params["random_state"],
     artifacts_dir=Path("artifacts/forecasting"),
-    results_dir=Path("results/forecasting"),
+    results_dir=Path("results"),
     mlflow_enabled=False,
     **dataset_fingerprint(dataset),
 )

@@ -4,8 +4,11 @@ Responsable : **EL OUAHABI Naoufal** - branche `naoufal`.
 
 Ce module transforme les **previsions de demande** (M3) et les **stocks reels**
 (M1) en **alertes** et **recommandations de reapprovisionnement** exploitables
-par le tableau de bord (M5). Il couvre les besoins **F12 a F21** du cahier des
-charges et les taches **M4.1 a M4.10**.
+par le tableau de bord (M5). En production, il lit et ecrit dans PostgreSQL
+(`DATABASE_URL`) : produits, mouvements, demande nettoyee M2, previsions M3
+importees, alertes, recommandations, parametres et journal. Aucun jeu de
+demonstration n'est utilise a l'execution. Il couvre les besoins **F12 a F21**
+du cahier des charges et les taches **M4.1 a M4.10**.
 
 ## 1. Perimetre et tracabilite des taches
 
@@ -20,7 +23,7 @@ charges et les taches **M4.1 a M4.10**.
 | M4.7 | Moteur de reapprovisionnement | `replenishment.build_recommendation` (EOQ, date) |
 | M4.8 | Priorisation | `stock_analysis._priority_score` (score 0-100) |
 | M4.9 | Explicabilite | champ `justification` + `metrics` / `explanation` |
-| M4.10 | Tests metier | `tests/unit` + `tests/integration` (79 tests) |
+| M4.10 | Tests metier | `tests/unit` + `tests/integration` + `tests/unit/test_pages.py` |
 
 ## 2. Arborescence
 
@@ -28,24 +31,26 @@ charges et les taches **M4.1 a M4.10**.
 inventory_intelligence/
 ├── config.py              # seuils parametrables (niveau de service, couverture max...)
 ├── schemas.py             # modeles Pydantic (contrats de donnees)
-├── repository.py          # protocole d'acces aux donnees + implementation CSV/in-memory
-├── dataset_loader.py      # adaptateur du dataset reel M2 (dataset/ -> contrats M4)
+├── repository.py          # protocole d'acces aux donnees + InMemoryRepository (tests)
+├── storage.py             # PostgresRepository + PostgresStateStore (production)
+├── dataset_loader.py      # adaptateur CSV dataset M2 (diagnostic / import)
 ├── stock_analysis.py      # M4.1 - M4.5 (calculs purs, sans base de donnees)
 ├── alert_engine.py        # M4.6, M4.8, M4.9
 ├── replenishment.py       # M4.7, F19, F21 (regroupement, export CSV)
-├── engine.py              # orchestrateur + cycle de vie alertes/recommandations + KPI
+├── engine.py              # orchestrateur + persistance + cycle de vie alertes/recommandations + KPI
 ├── formatting.py          # formatage francais (nombres, dates, montants)
 ├── errors.py              # exceptions metier -> codes HTTP
-├── cli.py                 # dashboard console / verification rapide
+├── cli.py                 # dashboard console branche sur PostgreSQL
 ├── api/
-│   ├── app.py             # application FastAPI autonome
+│   ├── app.py             # application FastAPI, initialisation paresseuse PostgreSQL
+│   ├── auth.py            # verification du jeton M1 + permissions par role
 │   ├── deps.py            # injection du moteur (app.state.engine)
 │   ├── requests.py        # corps des requetes
 │   ├── routes_analysis.py # /stock-intelligence/...
 │   ├── routes_alerts.py   # /alerts/...
 │   └── routes_recommendations.py # /recommendations/...
-├── sample_data/           # jeu de demonstration regenerable (8 scenarios)
-└── requirements.txt       # dependances du module (a fusionner dans le requirements racine)
+├── sample_data/           # generateur de donnees de test (non utilise par l'API/CLI)
+└── requirements.txt       # fastapi, uvicorn, pydantic, psycopg2-binary, python-dotenv
 docs/api/stock_intelligence.md   # reference API detaillee
 tests/unit/                      # calculs et regles metier
 tests/integration/               # moteur complet + API FastAPI
@@ -61,58 +66,65 @@ source .venv/bin/activate
 pip install -r inventory_intelligence/requirements.txt
 ```
 
-Les modules M1/M2/M3 n'ont pas besoin d'etre installes : le module est autonome
-et ne depend que de `pydantic` (FastAPI uniquement pour l'API).
+Le module utilise `pydantic`, `FastAPI`/`uvicorn` pour l'API et
+`psycopg2-binary`/`python-dotenv` pour PostgreSQL. Il partage le schema SQL
+et les donnees importees avec M1/M2/M3 (aucun CSV n'est charge au demarrage de
+l'API).
 
-## 4. Demarrage rapide
+## 4. Demarrage
+
+Prerequis : PostgreSQL demarre (schema `database/init/01_schema.sql`) et
+`DATABASE_URL` defini dans l'environnement ou `.env`. Injecter une fois les
+donnees reelles M2/M3 :
 
 ```bash
-# (Re)generer le jeu de demonstration autour de la date du jour
-python -m inventory_intelligence.sample_data.generate
+python scripts/import_dataset.py \
+    --dataset-dir dataset --results-dir results --apply --if-empty
+```
 
-# Dashboard console : analyses, alertes, recommandations, KPI
+Ensuite, l'API et le CLI lisent et ecrivent dans cette base :
+
+```bash
+# Dashboard console (analyses, alertes, recommandations, KPI)
 python -m inventory_intelligence.cli
 
 # Analyse detaillee d'un produit (JSON complet)
-python -m inventory_intelligence.cli --product P-003 --json
+python -m inventory_intelligence.cli --product 10002 --json
 
 # Export CSV des propositions
 python -m inventory_intelligence.cli --export-csv /tmp/commandes.csv
 
-# API REST + documentation interactive (http://127.0.0.1:8000/docs)
-uvicorn inventory_intelligence.api.app:app --reload
+# API REST + documentation interactive (http://127.0.0.1:8001/docs)
+uvicorn inventory_intelligence.api.app:app --reload --port 8001
 
 # Tests
 pytest tests -q
 ```
 
-> Le jeu de demonstration est **relatif a la date du jour** : regenerer les CSV
-> avant une soutenance (`--as-of AAAA-MM-JJ` pour une date precise).
+L'API M4 exige un jeton Bearer (obtenu via `POST /auth/login` sur l'API M1)
+sauf pour `GET /health`. Les ecritures verifient les permissions du role
+(`manage_alerts`, `manage_recommendations`, `manage_settings`).
 
-### 4.1 Utiliser le dataset reel M2 (`dataset/`)
+### 4.1 Source de donnees PostgreSQL (dataset M2 + resultats M3 importes)
 
 Le dossier `dataset/` (fourni par M2) est ignore par git (volumineux, un CSV
-depasse 100 Mo). Le module s'y branche via `dataset_loader.py` :
+depasse 100 Mo). `scripts/import_dataset.py` valide puis importe dans
+PostgreSQL :
 
-```bash
-# Dataset complet en mode hybride (demande nettoyee M2 + repli sorties brutes)
-python -m inventory_intelligence.cli --dataset-m2 dataset --limit 20
+* `M2_donnees_stock/produits.csv`, `categories.csv`, `fournisseurs.csv`,
+  `mouvements.csv` -> tables M1 (`produits`, `categories`, `fournisseurs`,
+  `mouvements`) ;
+* `M2_donnees_entrainement/training_data.csv` -> `produits_demande_nettoyee`
+  et `demandes_journalieres` (demande netoyee M2, lignes positives) ;
+* `results/previsions_m4.csv` -> `previsions` ;
+* `results/metrics.csv` -> `evaluations_modeles`.
 
-# Perimetre restreint aux 1855 produits couverts par la demande nettoyee M2
-python -m inventory_intelligence.cli --dataset-m2 dataset \
-    --demand-source training --only-with-history --limit 20
-
-# Analyse d'un produit (ex. produit 23843, pic atypique) en JSON
-python -m inventory_intelligence.cli --dataset-m2 dataset --product 23843
-
-# Export CSV des recommandations + previsions M3 optionnelles
-python -m inventory_intelligence.cli --dataset-m2 dataset \
-    --forecasts previsions_m3.csv --export-csv /tmp/commandes.csv
-
-# En Python
-from inventory_intelligence.dataset_loader import load_m2_dataset
-repo, info = load_m2_dataset("dataset")
-```
+`PostgresRepository` expose ces tables via le meme contrat que le depot en
+memoire (utilise par les tests). Le mode `M4_DEMAND_SOURCE` pilote la source
+de demande : `auto` (hybride : demande nettoyee M2 si le produit est couvert,
+sinon sorties brutes des mouvements), `training` ou `raw`. Pour un diagnostic
+hors base sur des fichiers CSV, le CLI conserve `--dataset-m2` et
+`dataset_loader.py`.
 
 **Mapping des donnees M2** (detaille dans `dataset_loader.py`) :
 
@@ -145,12 +157,13 @@ repo, info = load_m2_dataset("dataset")
 * un stock nul sans aucun signe de demande (ni historique ni prevision) est
   classe `OK` (produit dormant / catalogue), pas `RUPTURE`.
 
-**Chiffres de reference** sur le dataset M2 au 09/12/2011 (sans previsions M3,
-mode hybride, 4 877 produits) : statuts `SURSTOCK` 2 936, `SOUS_SEUIL` 793,
-`OK` 670, `RISQUE_RUPTURE` 301, `RUPTURE` 177 ; 4 207 alertes ; 1 271
-recommandations pour 2,18 M MAD ; valeur du stock 2,01 M MAD. Les sorties
-brutes seules (avant nettoyage M2) produisaient des recommandations absurdes
-(ex. produit 23843 : 957 560 unites).
+**Chiffres observes** sur le dataset M2 importe au 09/12/2011 (mode hybride,
+4 877 produits, 55 650 previsions M3 pour 1 855 produits) : 4 210 alertes
+actives, 1 278 recommandations en attente pour environ 2,25 M MAD, valeur du
+stock 2,01 M MAD, 177 produits en rupture, 349 en risque de rupture et 2 932
+en surstock. Les sorties brutes seules (avant nettoyage M2) produisent des
+recommandations absurdes (ex. produit 23843 : 957 560 unites), d'ou le mode
+hybride par defaut.
 
 ## 5. Contrats de donnees
 
@@ -178,24 +191,33 @@ brutes seules (avant nettoyage M2) produisaient des recommandations absurdes
 **Seules les `SORTIE` constituent de la demande.**
 
 `forecasts.csv` (table `previsions`, produite par M3) : `product_id`, `date`,
-`quantity`, `lower`, `upper`, `model`. Le module attend **une prevision
-journaliere** par produit. Si `lower`/`upper` sont fournis, ils servent a
-estimer la dispersion quand l'historique est insuffisant.
+`quantity`, `lower`, `upper`, `model`. Le chargeur dataset M2 accepte aussi
+directement l'export M3 `results/previsions_m4.csv` avec ses colonnes
+francaises (`id_produit`, `date_prevue`, `quantite_prevue`, `borne_inf`,
+`borne_sup`, `modele`). Le module attend **une prevision journaliere** par
+produit. Si `lower`/`upper` sont fournis, ils servent a estimer la dispersion
+quand l'historique est insuffisant.
 
-### 5.2 Implementation en production (M1)
+### 5.2 Implementation en production (PostgreSQL)
 
 `repository.py` definit le protocole `DataRepository` (`products()`,
 `product(id)`, `movements(product_id)`, `forecasts(product_id)`).
-M1 n'a qu'a fournir une implementation SQLAlchemy/PostgreSQL : **aucune
-modification du moteur n'est necessaire**.
+`storage.py` fournit l'implementation reelle :
 
-```python
-class SqlRepository:
-    def products(self) -> list[Product]: ...
-    def product(self, product_id: str) -> Product | None: ...
-    def movements(self, product_id: str | None = None) -> list[Movement]: ...
-    def forecasts(self, product_id: str | None = None) -> list[ForecastPoint]: ...
-```
+* `PostgresRepository` : lit `produits`, `fournisseurs`, `categories`,
+  `mouvements`, `demandes_journalieres` et `previsions` ; expose
+  `data_version()`/`refresh()` pour detecter les changements et recalcule le
+  `as_of` par defaut depuis le dernier mouvement (`2011-12-09` sur le dataset
+  importe). Les seuils calcules sont ecrits sur les produits non manuels
+  (`seuils_manuels = FALSE`).
+* `PostgresStateStore` : charge et persiste alertes (`alertes`),
+  recommandations (`recommandations`), parametres (`parametres_m4`) et
+  journalise dans `journal_actions`. Le moteur ne reecrit que les elements
+  modifies et les decisions utilisateur ne sont jamais ecrasees.
+
+L'API construit le moteur via `build_engine()` (`PostgresRepository` +
+`PostgresStateStore` + `engine.run()`) a la premiere requete, sans repli sur
+des donnees locales. Le CLI utilise la meme configuration par defaut.
 
 ## 6. Regles de decision
 
@@ -294,22 +316,15 @@ est en rupture ou en risque de rupture (pour ne pas bloquer la commande).
 | POST | `/api/v1/recommendations/{id}/reject` | rejeter (F20) |
 | GET | `/health` | sante du service |
 
-### Integration dans le backend commun (M5)
+### Integration dans l'architecture M5
 
-```python
-# backend/app/main.py
-from inventory_intelligence.api import (
-    alerts_router, analysis_router, recommendations_router,
-)
-
-app.include_router(analysis_router)
-app.include_router(alerts_router)
-app.include_router(recommendations_router)
-app.state.engine = StockIntelligenceEngine(repository_sql, Thresholds())
-```
-
-Les erreurs metier sont mappees automatiquement : `NotFoundError` -> 404,
-`InvalidTransitionError` -> 409.
+L'API M4 tourne comme service autonome (`http://m4:8001` en Docker) et
+partage PostgreSQL et `SECRET_KEY` avec M1. Les jetons M1 sont valides par
+`inventory_intelligence/api/auth.py`. Les lectures exigent un jeton ; les
+mutations exigent `manage_alerts`, `manage_recommendations` ou
+`manage_settings` selon la route. Les erreurs metier sont mappees
+automatiquement : `NotFoundError` -> 404, `InvalidTransitionError` -> 409,
+`401` sans jeton valide, `403` si le role n'a pas la permission.
 
 ## 9. Hypotheses et limites (a connaitre en soutenance)
 
@@ -329,6 +344,7 @@ Les erreurs metier sont mappees automatiquement : `NotFoundError` -> 404,
   hybride utilise la seconde en priorite et la premiere en repli. Les 8 champs
   produit absents du dataset (voir section 4.1) prennent les valeurs par
   defaut de `Thresholds`.
-* En l'absence de previsions M3 (pas encore livrees), la projection n'existe
-  pas et la demande moyenne x jours est utilisee en repli
+* Les previsions M3 sont pre-calculees et importees dans `previsions` ; M4 ne
+  reentraine pas de modele. Pour les produits sans prevision, la projection
+  n'existe pas et la demande moyenne x jours est utilisee en repli
   (`forecast_complete=false` dans l'explication des recommandations).

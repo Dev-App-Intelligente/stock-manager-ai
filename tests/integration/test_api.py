@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from support import AS_OF, make_forecasts, make_movements, make_product
 
 from inventory_intelligence.api.app import create_app
 from inventory_intelligence.config import Thresholds
 from inventory_intelligence.engine import StockIntelligenceEngine
 from inventory_intelligence.repository import InMemoryRepository
-from support import AS_OF, make_forecasts, make_movements, make_product
 
-CLOCK = lambda: datetime(2026, 6, 1, 9, 30, tzinfo=timezone.utc)  # noqa: E731
+CLOCK = lambda: datetime(2026, 6, 1, 9, 30, tzinfo=UTC)  # noqa: E731
 
 
 def _engine() -> StockIntelligenceEngine:
@@ -214,3 +214,70 @@ def test_run_endpoint_recalculates(client: TestClient) -> None:
     payload = response.json()
     assert payload["as_of"] == "2026-06-02"
     assert len(payload["analyses"]) == 3
+
+
+def test_auth_required_and_rbac_on_m4_routes(monkeypatch) -> None:
+    from app.core.security import create_token
+
+    monkeypatch.setenv("STOCK_REQUIRE_AUTH", "true")
+    authed_client = TestClient(create_app(engine=_engine()))
+
+    assert authed_client.get("/health").status_code == 200
+    assert authed_client.get("/api/v1/stock-intelligence/kpis").status_code == 401
+    assert authed_client.get(
+        "/api/v1/stock-intelligence/kpis", headers={"Authorization": "Bearer invalide"}
+    ).status_code == 401
+
+    direction = {"Authorization": f"Bearer {create_token(10, 'direction@test.local', 'direction')}"}
+    gestionnaire = {
+        "Authorization": f"Bearer {create_token(11, 'gestion@test.local', 'gestionnaire_stock')}"
+    }
+    achats = {
+        "Authorization": f"Bearer {create_token(12, 'achats@test.local', 'responsable_achats')}"
+    }
+
+    # Lecture autorisee pour tout role authentifie.
+    assert authed_client.get("/api/v1/stock-intelligence/kpis", headers=direction).status_code == 200
+    alerts = authed_client.get("/api/v1/alerts", headers=direction).json()
+    recs = authed_client.get("/api/v1/recommendations", headers=direction).json()
+    assert alerts and recs
+
+    alert_id = alerts[0]["id"]
+    rec_id = recs[0]["id"]
+    assert authed_client.patch(
+        f"/api/v1/alerts/{alert_id}/status", headers=direction, json={"status": "VUE"}
+    ).status_code == 403
+    assert authed_client.post(
+        f"/api/v1/recommendations/{rec_id}/validate", headers=direction, json={}
+    ).status_code == 403
+    assert authed_client.put(
+        "/api/v1/stock-intelligence/settings", headers=direction, json={"service_level": 0.94}
+    ).status_code == 403
+    assert authed_client.post(
+        "/api/v1/stock-intelligence/run", headers=direction, json={}
+    ).status_code == 403
+
+    # Les roles autorises peuvent agir.
+    updated = authed_client.patch(
+        f"/api/v1/alerts/{alert_id}/status",
+        headers=gestionnaire,
+        json={"status": "VUE"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "VUE"
+
+    validated = authed_client.post(
+        f"/api/v1/recommendations/{rec_id}/validate",
+        headers=achats,
+        json={"comment": "Commande validee"},
+    )
+    assert validated.status_code == 200
+    assert validated.json()["status"] == "VALIDEE"
+
+    settings = authed_client.put(
+        "/api/v1/stock-intelligence/settings",
+        headers=achats,
+        json={"service_level": 0.94},
+    )
+    assert settings.status_code == 200
+    assert abs(settings.json()["service_level"] - 0.94) < 1e-9

@@ -62,6 +62,21 @@ CREATE TABLE produits (
 );
 
 -- ---------------------------------------------------------------------
+-- 2b. Demande journalière nettoyée M2 (source M4/M3)
+-- ---------------------------------------------------------------------
+
+CREATE TABLE produits_demande_nettoyee (
+    id_produit INTEGER PRIMARY KEY REFERENCES produits(id) ON DELETE CASCADE
+);
+
+CREATE TABLE demandes_journalieres (
+    id_produit   INTEGER NOT NULL REFERENCES produits(id) ON DELETE CASCADE,
+    date_demande DATE NOT NULL,
+    quantite     NUMERIC(12,2) NOT NULL CHECK (quantite > 0),
+    PRIMARY KEY (id_produit, date_demande)
+);
+
+-- ---------------------------------------------------------------------
 -- 3. Mouvements de stock (F2, F3, F5)
 --    entree / sortie / retour : quantite > 0
 --    ajustement : quantite signée (+ ou -), écart d'inventaire
@@ -105,8 +120,8 @@ CREATE TABLE evaluations_modeles (
     modele        VARCHAR(50) NOT NULL,
     mae           NUMERIC(12,4),
     rmse          NUMERIC(12,4),
-    wape          NUMERIC(8,4),
-    mape          NUMERIC(8,4),
+    wape          NUMERIC(14,4),
+    mape          NUMERIC(14,4),
     selectionne   BOOLEAN NOT NULL DEFAULT FALSE,   -- meilleur modèle retenu pour ce produit
     date_calcul   TIMESTAMP NOT NULL DEFAULT NOW()
 );
@@ -117,33 +132,50 @@ CREATE TABLE evaluations_modeles (
 
 CREATE TABLE alertes (
     id               SERIAL PRIMARY KEY,
+    id_externe       VARCHAR(64) NOT NULL UNIQUE,
     id_produit       INTEGER NOT NULL REFERENCES produits(id) ON DELETE CASCADE,
     type             VARCHAR(30) NOT NULL
-                     CHECK (type IN ('rupture', 'risque_rupture', 'surstock', 'faible_rotation')),
+                     CHECK (type IN ('rupture', 'risque_rupture', 'sous_seuil', 'surstock')),
     niveau           VARCHAR(20) NOT NULL
                      CHECK (niveau IN ('information', 'avertissement', 'critique')),
     message          TEXT NOT NULL,
     justification    TEXT,                       -- explicabilité (M4.9)
+    priorite         NUMERIC(5,1) NOT NULL DEFAULT 0,
+    metrics          JSONB,
+    donnees          JSONB,                      -- état complet M4 (historique, métriques...)
     date_alerte      TIMESTAMP NOT NULL DEFAULT NOW(),
-    statut           VARCHAR(20) NOT NULL DEFAULT 'active'
-                     CHECK (statut IN ('active', 'lue', 'traitee', 'ignoree'))
+    date_mise_a_jour TIMESTAMP NOT NULL DEFAULT NOW(),
+    date_resolution  TIMESTAMP,
+    statut           VARCHAR(20) NOT NULL DEFAULT 'nouvelle'
+                     CHECK (statut IN ('nouvelle', 'vue', 'traitee', 'ignoree', 'resolue'))
 );
 
 CREATE TABLE recommandations (
     id                SERIAL PRIMARY KEY,
+    id_externe        VARCHAR(64) NOT NULL UNIQUE,
     id_produit        INTEGER NOT NULL REFERENCES produits(id) ON DELETE CASCADE,
     id_fournisseur    INTEGER REFERENCES fournisseurs(id) ON DELETE SET NULL,  -- regroupement F19
     quantite          NUMERIC(12,2) NOT NULL CHECK (quantite > 0),
     quantite_validee  NUMERIC(12,2) CHECK (quantite_validee IS NULL OR quantite_validee > 0),  -- si modifiée (F20)
     date_commande     DATE NOT NULL,
     priorite          SMALLINT NOT NULL DEFAULT 3 CHECK (priorite BETWEEN 1 AND 5),  -- 1 = plus urgent
+    urgence           VARCHAR(20),
     methode           VARCHAR(30),               -- 'eoq', 'demande_delai_ss', ...
     justification     TEXT,
     statut            VARCHAR(20) NOT NULL DEFAULT 'proposee'
-                      CHECK (statut IN ('proposee', 'validee', 'modifiee', 'rejetee', 'commandee')),
+                      CHECK (statut IN ('proposee', 'validee', 'modifiee', 'rejetee', 'commandee', 'expiree')),
     id_valideur       INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
     date_creation     TIMESTAMP NOT NULL DEFAULT NOW(),
-    date_decision     TIMESTAMP
+    date_decision     TIMESTAMP,
+    date_mise_a_jour TIMESTAMP NOT NULL DEFAULT NOW(),
+    donnees           JSONB
+);
+
+CREATE TABLE parametres_m4 (
+    id              INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    seuils          JSONB NOT NULL,
+    date_modification TIMESTAMP NOT NULL DEFAULT NOW(),
+    id_utilisateur  INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL
 );
 
 -- ---------------------------------------------------------------------
@@ -164,6 +196,8 @@ CREATE TABLE journal_actions (
 -- 7. Index (filtres F3, F25 et performance du dashboard)
 -- ---------------------------------------------------------------------
 
+CREATE INDEX idx_demandes_produit_date  ON demandes_journalieres(id_produit, date_demande);
+CREATE INDEX idx_mouvements_date        ON mouvements(date_mouvement);
 CREATE INDEX idx_produits_categorie     ON produits(id_categorie);
 CREATE INDEX idx_produits_fournisseur   ON produits(id_fournisseur);
 CREATE INDEX idx_mouvements_produit_date ON mouvements(id_produit, date_mouvement);

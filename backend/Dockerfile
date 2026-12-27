@@ -2,19 +2,21 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app:/app/backend
+    PIP_NO_CACHE_DIR=1 \
+    FORECAST_RESULTS_DIR=/app/results
 
 WORKDIR /app
 
-COPY backend/requirements-api.txt /app/requirements-api.txt
-RUN pip install --no-cache-dir --timeout 120 --retries 5 -r /app/requirements-api.txt
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY backend/ /app/backend/
-COPY forecasting/ /app/forecasting/
-COPY inventory_intelligence/ /app/inventory_intelligence/
-
-WORKDIR /app/backend
+COPY backend/ ./
+COPY scripts/import_dataset.py ./scripts/import_dataset.py
+COPY results/ /app/results/
 
 EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

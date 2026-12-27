@@ -21,9 +21,10 @@ from __future__ import annotations
 import csv
 import io
 import math
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from inventory_intelligence.alert_engine import alert_id_for
 from inventory_intelligence.config import Thresholds
 from inventory_intelligence.formatting import fmt_date, fmt_number
 from inventory_intelligence.schemas import (
@@ -37,7 +38,6 @@ from inventory_intelligence.schemas import (
     SupplierOrderGroup,
     Urgency,
 )
-from inventory_intelligence.alert_engine import alert_id_for
 from inventory_intelligence.stock_analysis import compute_eoq
 
 _ORDERABLE_STATUSES = {
@@ -87,7 +87,7 @@ def build_recommendation(
 ) -> Recommendation | None:
     """Construit la proposition de commande, ou ``None`` si aucune n'est utile."""
     cfg = thresholds or Thresholds()
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     if analysis.status not in _ORDERABLE_STATUSES:
         return None
 

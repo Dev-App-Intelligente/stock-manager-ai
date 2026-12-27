@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 
 from forecasting.data import future_index, infer_frequency
+from forecasting.interval import quantile_interval
 from forecasting.models.base import ForecastModel, ForecastOutput
 
 DEFAULT_LAGS = (1, 2, 3, 7, 14, 28)
@@ -103,7 +103,14 @@ class _RecursiveSklearnModel(ForecastModel):
     def fit(
         self, y: pd.Series, exog: pd.DataFrame | None = None
     ) -> _RecursiveSklearnModel:
-        self.y_ = y.astype(float).dropna()
+        # La série complète est conservée y compris les jours censurés (NaN de
+        # ``drop_stockouts``) : les lags / fenêtres sont construits sur le
+        # calendrier réel, pas sur un index compressé. Sinon « lag_1 »
+        # signifierait « dernière observation » au lieu de « jour précédent »
+        # dès qu'un stockout crée un trou, ce qui ferait fuiter ou fausserait
+        # les variables. ``build_supervised`` supprime ensuite les lignes dont
+        # la cible ou une variable est manquante.
+        self.y_ = y.astype(float)
         self.freq_ = infer_frequency(self.y_.index)
         self.exog_columns_ = tuple(exog.columns) if exog is not None else ()
         features, target = build_supervised(
@@ -124,7 +131,7 @@ class _RecursiveSklearnModel(ForecastModel):
         alpha: float = 0.05,
         future_exog: pd.DataFrame | None = None,
     ) -> ForecastOutput:
-        history = self.y_.copy()
+        history = self.y_.copy().fillna(0.0)  # jour censuré = demande nulle pour la fenêtre
         index = future_index(history.index[-1], horizon, self.freq_)
         predictions: list[float] = []
 
@@ -147,11 +154,11 @@ class _RecursiveSklearnModel(ForecastModel):
             history.loc[date] = value
 
         mean = pd.Series(predictions, index=index, dtype=float)
-        q_low, q_high = np.quantile(self.residuals_, [alpha / 2, 1 - alpha / 2])
+        lower, upper = quantile_interval(mean, self.residuals_, alpha)
         return ForecastOutput(
             mean=mean,
-            lower=(mean + q_low).clip(lower=0.0),
-            upper=(mean + q_high).clip(lower=0.0),
+            lower=lower,
+            upper=upper,
             model_name=self.name,
         )
 

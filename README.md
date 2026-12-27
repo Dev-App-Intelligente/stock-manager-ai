@@ -1,140 +1,254 @@
-# Stock Manager AI - Assistant intelligent de gestion des stocks
+# Assistant intelligent de gestion des stocks — Projet 09
 
-Application intelligente de gestion des stocks combinant PostgreSQL, FastAPI,
-prévision de la demande (M3), intelligence des stocks (M4), interface Streamlit
-(M5) et pipeline MLOps DVC.
+Application complète de gestion et d'analyse intelligente des stocks :
+base PostgreSQL et API métier (M1), pipeline de données M2, prévision de la
+demande (M3), moteur de décision Stock Intelligence (M4) et interface
+Streamlit (M5).
 
-Branche d'intégration : backend commun FastAPI (M1 + M3 + M4), interface
-Streamlit (M5) et PostgreSQL. Le détail des services, des endpoints et des
-limites est documenté dans `docs/integration_matrix.md`.
+La branche `testing` regroupe l'ensemble des modules développés par l'équipe.
 
-## Démarrage rapide avec Docker
+## 1. Modules et contributions
 
-Prérequis :
+| Module | Périmètre | Membre | Code principal | Documentation |
+|---|---|---|---|---|
+| **M1 — Inventory Management** | PostgreSQL, API FastAPI CRUD (produits, catégories, fournisseurs, mouvements, stock), import M2, pipeline DVC | Oulmidi Rania | `backend/`, `database/`, `scripts/import_anas.py`, `dvc.yaml` | [docs/modules/M1_README.md](docs/modules/M1_README.md), [backend/README.md](backend/README.md), [docs/MLOPS_DVC.md](docs/MLOPS_DVC.md) |
+| **M2 — Data Engineering** | Ingestion, nettoyage, agrégation, simulation, features et validation des données | Anas | `data_pipeline/`, `run_m2.py` | [docs/data/DATASET.md](docs/data/DATASET.md), [docs/data/DATA_CONTRACT.md](docs/data/DATA_CONTRACT.md) |
+| **M3 — Demand Forecasting** | Séries temporelles, modèles statistiques/ML, walk-forward, intervalles de confiance, MLflow, export prévisions | Alae | `forecasting/`, `scripts/generate_forecasts.py`, `results/` | [docs/modules/M3_README.md](docs/modules/M3_README.md) |
+| **M4 — Stock Intelligence & Decision Support** | Analyse des stocks, alertes, recommandations de réapprovisionnement, API REST, export CSV | Naoufal | `inventory_intelligence/` | [inventory_intelligence/README.md](inventory_intelligence/README.md), [docs/api/stock_intelligence.md](docs/api/stock_intelligence.md) |
+| **M5 — Interface & intégration** | Interface Streamlit, client API, auth/rôles/journal, Docker | Taha | `frontend/` | [frontend/README.md](frontend/README.md), [docs/integration_matrix.md](docs/integration_matrix.md), [docs/modules/M5_README.md](docs/modules/M5_README.md) |
 
-- Docker Desktop démarré.
-- Un `.env` local copié depuis `.env.example`.
-- Pour les prévisions M3 : des modèles entraînés dans `artifacts/forecasting/`
-  (non versionnés, donc gitignorés ; voir ci-dessous).
+## 2. Architecture et arborescence
 
-```powershell
-Copy-Item .env.example .env
+```text
+stock-manager-ai/
+├── backend/                    # M1 : API FastAPI + SQLAlchemy + routes M3, auth, journal (port 8000)
+├── database/init/              # M1 : schéma SQL PostgreSQL (sans jeu de démonstration)
+├── data_pipeline/              # M2 : pipeline de préparation des données
+├── run_m2.py                   # M2 : point d'entrée du pipeline
+├── forecasting/                # M3 : modèles et service de prévision
+├── scripts/                    # import dataset M2/M3 vers PostgreSQL, validation, entraînement et export M3
+├── results/                    # M3 : métriques, comparaisons et prévisions pour M4
+├── inventory_intelligence/     # M4 : moteur Stock Intelligence + API (port 8001)
+├── frontend/                   # M5 : application Streamlit multipage (port 8501)
+├── tests/                      # tests unitaires et d'intégration de tous les modules
+├── docs/                       # documentation par module et contrats d'API
+├── dataset/                    # dataset réel M2 local (ignoré par Git, ~230 Mo)
+├── dvc.yaml / dvc.lock         # pipeline MLOps reproductible
+├── docker-compose.yml          # pile complète : db, importer, api, m4, ui, pgadmin
+└── requirements*.txt           # dépendances par module
+```
+
+## 3. Installation
+
+Prérequis : Python 3.11+ (testé avec Python 3.12), Docker optionnel pour
+PostgreSQL et l'interface.
+
+```bash
+python -m venv .venv
+# Windows : .venv\Scripts\activate
+# Linux/macOS :
+source .venv/bin/activate
+
+pip install -r requirements.txt
+pip install -r frontend/requirements.txt
+pip install -r backend/requirements.txt
+pip install -r requirements-dev.txt
+```
+
+`requirements-lock.txt` correspond à l'environnement Windows verrouillé pour
+le pipeline MLOps.
+
+Copier la configuration locale :
+
+```bash
+cp .env.example .env
+```
+
+Variables principales : `DATABASE_URL`, `STOCK_API_URL`, `M4_API_URL`,
+`SECRET_KEY`, `STOCK_REQUIRE_AUTH` (`true` par défaut), `ADMIN_EMAIL`,
+`ADMIN_PASSWORD`, `FORECAST_RESULTS_DIR` et `M4_DEMAND_SOURCE`.
+Ne jamais committer le fichier `.env`.
+
+## 4. Données M2
+
+Le dataset réel M2 n'est pas versionné (fichiers volumineux, dont un CSV de
+plus de 100 Mo). Il se place dans `dataset/` avec la structure attendue par
+M4 et les scripts :
+
+```text
+dataset/
+├── M2_donnees_stock/           # produits.csv, mouvements.csv, fournisseurs.csv
+├── M2_donnees_entrainement/    # training_data.csv
+└── M2_features/                # features_journalieres.csv
+```
+
+Pour générer les données préparées M2 à partir du dataset brut :
+
+```bash
+python run_m2.py
+```
+
+## 5. Lancement des services
+
+### 5.0 Pile complète avec Docker (recommandé)
+
+```bash
+cp .env.example .env
+# Éditer .env : définir SECRET_KEY (openssl rand -hex 32), les mots de passe,
+# et éventuellement ADMIN_PASSWORD pour le premier compte administrateur.
 docker compose up -d --build
 ```
 
-- Interface : http://localhost:8501
-- API commune : http://localhost:8000/docs
-- PostgreSQL : localhost:5433 (base `stock_db`)
+| Service | URL |
+|---|---|
+| Interface Streamlit | http://localhost:8501 |
+| API M1 + routes M3 | http://localhost:8000/docs |
+| API M4 | http://localhost:8001/docs |
+| pgAdmin | http://localhost:5050 |
+| PostgreSQL | `localhost:5433` |
 
-Le projet Compose s'appelle `stock-manager-ai-integration` et utilise les ports
-hôtes `5433` (PostgreSQL), `8000` (API) et `8501` (UI). En cas de conflit, les
-surcharger via les variables `POSTGRES_PORT`, `API_PORT` et `UI_PORT` du `.env`.
-Sous PowerShell, les scripts `database/init/*.sql` sont exécutés uniquement à la
-création initiale du volume `pgdata` (supprimer le volume pour réinitialiser).
+Au démarrage, le service ponctuel `importer` attend PostgreSQL puis importe
+une seule fois le dataset réel `./dataset` et les résultats M3 `./results`
+dans les tables M1/M2/M3/M4 (`scripts/import_dataset.py --apply --if-empty`).
+Il crée aussi le premier administrateur (`ADMIN_EMAIL`) : si
+`ADMIN_PASSWORD` est vide, un mot de passe aléatoire est généré et affiché
+une seule fois dans `docker compose logs importer`.
 
-### Modèles M3 (prévisions)
+Les services `api` et `m4` attendent la fin réussie de l'import et partagent
+la même base PostgreSQL : M4 lit produits, mouvements, demande nettoyée et
+prévisions depuis la base et persiste alertes, recommandations, paramètres et
+journal dans PostgreSQL. Aucun volume `dataset/` n'est monté dans `m4` et
+aucun jeu de démonstration n'est utilisé. `./dataset` (~230 Mo) reste ignoré
+par Git et doit être présent localement pour l'import.
 
-Les modèles ne sont pas versionnés dans Git. Avant de générer des prévisions via
-l'API, entraîner au moins un produit avec le pipeline M3/DVC (voir
-`README-v2.md` et `scripts/train_dvc.py`), puis placer les artefacts dans
-`./artifacts/forecasting/<reference_produit>/model.joblib`. L'API monte ce
-dossier en lecture seule. La route `POST /api/forecasts/generate` ne déclenche
-jamais de réentraînement (`force_retrain=true` renvoie `400`).
+L'authentification est obligatoire par défaut (`STOCK_REQUIRE_AUTH=true`) :
+les API M1 et M4 et l'interface exigent un jeton Bearer (le jeton M1 est
+accepté par M4, même `SECRET_KEY`). Seuls `GET /health` et
+`POST /auth/login` restent publics.
 
-Pour un jeu de démonstration, le dataset M2 d'entraînement contient les produits
-`10002`, etc. Le référentiel de démo M1 utilise d'autres références (`ALI-001`,
-etc.) : l'import M2 dans PostgreSQL reste à exécuter pour un parcours complet,
-voir `docs/IMPORT_M2.md`.
+### 5.1 PostgreSQL et pgAdmin
 
-## Démarrage local
+```bash
+docker compose up -d db pgadmin
+```
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+PostgreSQL est exposé sur `localhost:5433` (le schéma
+`database/init/01_schema.sql` est exécuté au premier démarrage) et pgAdmin sur
+`http://localhost:5050`. Pour injecter les données réelles :
+`python scripts/import_dataset.py --dataset-dir dataset --results-dir results --apply --if-empty`
+(avec `DATABASE_URL` pointant vers la base).
+
+### 5.2 API M1 + routes M3 (port 8000)
+
+```bash
 cd backend
-..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload
 ```
 
-Puis, dans un autre terminal :
+Documentation Swagger : `http://localhost:8000/docs`. Les routes M3
+`/api/forecasts/*` sont implémentées et lisent les résultats M3
+(`results/metrics.csv`, `results/previsions_m4.csv`, répertoire surchargeable
+via `FORECAST_RESULTS_DIR`). Les routes M1, d'authentification
+(`/auth/*`), utilisateurs (`/utilisateurs`) et journal (`/journal`) sont
+décrites dans [backend/README.md](backend/README.md).
 
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run frontend/Home.py
+### 5.3 API autonome M4 (port 8001)
+
+```bash
+python -m uvicorn inventory_intelligence.api.app:app --reload --port 8001
 ```
 
-Un fichier `requirements-lock.txt` (environnement Windows testé par M1/MLOps)
-est également disponible pour reproduire l'environnement exact de Rania.
+Documentation : `http://localhost:8001/docs`.
 
-## Pipeline DVC
+L'API M4 et le CLI lisent et écrivent dans la même base PostgreSQL que M1
+(`DATABASE_URL`) : produits, mouvements, demande nettoyée M2, prévisions M3
+importées par `scripts/import_dataset.py`, alertes, recommandations et
+paramètres M4. Aucun chargement de dataset ni repli de démonstration n'est
+fait à l'exécution.
 
-Les cinq stages du pipeline sont :
+```bash
+# Dashboard console branché sur PostgreSQL
+python -m inventory_intelligence.cli
 
-1. `validation_stock`
-2. `validation_ml`
-3. `preparation_training`
-4. `entrainement_modeles`
-5. `evaluation_modeles`
+# Analyse d'un produit réel et export CSV
+python -m inventory_intelligence.cli --product 10002 --json
+python -m inventory_intelligence.cli --export-csv /tmp/commandes.csv
+```
 
-```cmd
+Options principales : `M4_DEMAND_SOURCE=auto` (demande nettoyée M2 si
+disponible, sinon sorties des mouvements), `raw` ou `training` pour forcer un
+mode. Le CLI conserve `--dataset-m2` uniquement comme outil de diagnostic
+hors base. Détails dans
+[inventory_intelligence/README.md](inventory_intelligence/README.md).
+
+### 5.4 Interface Streamlit M5 (port 8501)
+
+```bash
+streamlit run frontend/Home.py
+```
+
+Ou en conteneur :
+
+```bash
+docker compose up --build ui
+```
+
+Variables utiles : `STOCK_API_URL=http://localhost:8000`,
+`M4_API_URL=http://localhost:8001` et `STOCK_REQUIRE_AUTH=true` (valeur par
+défaut). Se connecter avec le compte administrateur créé par l'import.
+L'application couvre le tableau de bord, les produits, les stocks, les
+prévisions, les alertes, les recommandations, les mouvements, les
+référentiels, les paramètres M4 et l'administration (utilisateurs, rôles,
+journal). Voir [frontend/README.md](frontend/README.md) et
+[docs/integration_matrix.md](docs/integration_matrix.md).
+
+## 6. Pipeline MLOps et prévisions M3
+
+```bash
+# Générer les prévisions pour M4 à partir des modèles entraînés
+python scripts/generate_forecasts.py
+
+# Pipeline DVC reproductible (validation M2, préparation, entraînement, évaluation)
 dvc repro
 dvc dag
-dvc status
-dvc metrics show
 ```
 
-Les datasets et les modèles sont versionnés avec DVC. Les fichiers volumineux
-ne sont pas publiés dans GitHub. Voir `docs/MLOPS_DVC.md`.
+Voir [docs/modules/M3_README.md](docs/modules/M3_README.md) et
+[docs/MLOPS_DVC.md](docs/MLOPS_DVC.md).
 
-## Résultats obtenus (M1/MLOps)
+## 7. Tests
 
-| Indicateur | Résultat |
-|---|---:|
-| Produits importés | 4877 |
-| Mouvements importés | 1101311 |
-| Observations ML validées | 1189624 |
-| Écarts de stock | 0 |
-| Stocks négatifs | 0 |
-| Tests réussis lors de la validation | 54 |
-| Stages DVC | 5 |
-| Produits entraînés pour la démonstration DVC | 5 |
+Depuis la racine :
 
-## Limites connues
-
-- M4 calcule alertes et recommandations depuis PostgreSQL, mais les décisions
-  (statuts, validations, rejets) restent en mémoire dans le processus API.
-- Les métriques M3 sont lues dans `results/metrics.csv` (certaines lignes
-  réelles sont partielles : `mape`/`wape` optionnels).
-- Le pipeline DVC a été validé sur cinq produits réels ; l'entraînement du
-  catalogue complet reste à réaliser.
-- Le remote DVC est local : la récupération depuis un autre ordinateur
-  nécessite un accès aux objets DVC.
-- MLflow est désactivé dans le pipeline DVC actuel.
-
-## Tests
-
-Depuis la racine, avec PostgreSQL démarré :
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+```bash
+python -m pytest
 ```
 
-Les tests unitaires seuls (sans base ni services) :
+Les tests M2, M3, M4 et M5 s'exécutent sans service démarré (réponses HTTP
+simulées côté client/pages). `tests/conftest.py` désactive l'authentification
+obligatoire pour la suite (`STOCK_REQUIRE_AUTH=false`) et fournit une
+`SECRET_KEY` de test. Les tests d'intégration M1 nécessitent PostgreSQL
+démarré et importé (`docker compose up -d db`, puis
+`scripts/import_dataset.py`) ; s'il est indisponible, ils sont automatiquement
+ignorés au profit des autres modules.
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest tests/unit
-```
+## 8. Points d'intégration
 
-## Documentation
-
-- [Matrice d'intégration M5](docs/integration_matrix.md)
-- [Documentation API FastAPI](backend/README.md)
-- [Intégration PostgreSQL](docs/IMPORT_M2.md)
-- [Documentation MLOps DVC](docs/MLOPS_DVC.md)
-- [Scripts PostgreSQL](database/init/)
-
-## Collaboration
-
-- M1, intégration PostgreSQL et orchestration DVC : Oulmidi Rania.
-- Datasets M2 : Anas.
-- Modèles M3 : Alae.
-- Moteur M4 Stock Intelligence : Naoufal.
-- Interface Streamlit M5 et intégration backend : Taha.
+- **M2/M3 → PostgreSQL** : `scripts/import_dataset.py` valide puis importe
+  `dataset/` (produits, mouvements, demande nettoyée) et `results/`
+  (`previsions_m4.csv`, `metrics.csv`) ; c'est la source unique de vérité de
+  M1 et M4.
+- **M3 → M4** : les prévisions M3 persistées dans `previsions` alimentent
+  directement le moteur M4.
+- **M3 → M1** : les routes `/api/forecasts/*` servent les prévisions et
+  métriques pré-calculées depuis `results/` (`forecast_service.py`) ; l'API
+  ne réentraîne pas les modèles à la volée.
+- **M4 → M5** : le tableau de bord, les pages Alertes, Recommandations et
+  Paramètres consomment l'API M4 authentifiée ; alertes, recommandations et
+  seuils sont persistés dans PostgreSQL et les décisions survivent aux
+  redémarrages.
+- **M1 → M5** : toutes les opérations métier (produits, référentiels,
+  mouvements, utilisateurs, journal) passent par l'API M1.
+- **Auth** : obligatoire par défaut (`STOCK_REQUIRE_AUTH=true`) ; connexion
+  par jeton Bearer et permissions par rôle appliquées dans les API M1/M4 et
+  l'interface.

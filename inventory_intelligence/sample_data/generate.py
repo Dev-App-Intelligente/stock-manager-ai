@@ -1,15 +1,13 @@
-"""Generateur du jeu de donnees de demonstration du module M4.
+"""Generateur de donnees synthetiques pour les tests du module M4.
 
-Le jeu de donnees est **relatif** : il est genere autour de la date du jour
-(ou de ``--as-of``), afin que la projection, les alertes et les dates de
-commande restent coherentes. Regenerer avant une demonstration ::
+Ce generateur n'est pas utilise par l'API ni par le CLI en production : ces
+derniers lisent et ecrivent exclusivement dans PostgreSQL. Le jeu de donnees
+est relatif a la date du jour (ou ``--as-of``) pour que les tests de
+projection, d'alertes et de dates de commande restent deterministes.
 
-    python -m inventory_intelligence.sample_data.generate
-
-Les fichiers produits sont :
-``products.csv``, ``movements.csv`` et ``forecasts.csv`` dans ce repertoire.
-Chaque scenario produit est calibre pour illustrer un statut different
-(rupture, risque, sous seuil, surstock, OK).
+Les fichiers produits sont ``products.csv``, ``movements.csv`` et
+``forecasts.csv`` dans ce repertoire. Chaque scenario produit couvre un statut
+different (rupture, risque, sous seuil, surstock, OK).
 """
 
 from __future__ import annotations

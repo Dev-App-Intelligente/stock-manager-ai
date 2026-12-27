@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
+from support import AS_OF, make_forecasts, make_movements, make_product
 
 from inventory_intelligence.config import Thresholds, z_score
 from inventory_intelligence.schemas import Movement, StockStatus
@@ -16,7 +17,6 @@ from inventory_intelligence.stock_analysis import (
     compute_reorder_point,
     compute_safety_stock,
 )
-from support import AS_OF, make_forecasts, make_movements, make_product
 
 CFG = Thresholds()
 

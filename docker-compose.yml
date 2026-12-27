@@ -1,74 +1,126 @@
-name: stock-manager-ai-integration
+name: stock-manager-ai
 
 services:
   db:
     image: postgres:16
-    container_name: stock-manager-db
+    container_name: stock_db
     restart: unless-stopped
+    env_file: .env
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-stock_db}
-      POSTGRES_USER: ${POSTGRES_USER:-stock_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_moi}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Les scripts .sql de ce dossier sont exécutés automatiquement
+      # au PREMIER démarrage (quand le volume est vide), par ordre alphabétique.
       - ./database/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stock_user} -d ${POSTGRES_DB:-stock_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       retries: 10
+
+  importer:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: stock_importer
+    restart: "no"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@stock.local}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrateur}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - ./dataset:/data/dataset:ro
+      - ./results:/data/results:ro
+    command:
+      - python
+      - scripts/import_dataset.py
+      - --dataset-dir
+      - /data/dataset
+      - --results-dir
+      - /data/results
+      - --apply
+      - --if-empty
+    depends_on:
+      db:
+        condition: service_healthy
 
   api:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: stock-manager-api
+    container_name: stock_api
     restart: unless-stopped
+    env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-stock_user}:${POSTGRES_PASSWORD:-change_moi}@db:5432/${POSTGRES_DB:-stock_db}
-      FORECAST_ARTIFACTS_DIR: /app/artifacts/forecasting
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       FORECAST_RESULTS_DIR: /app/results
-      FORECAST_METRICS_FILE: /app/results/metrics.csv
-    volumes:
-      - ./artifacts:/app/artifacts:ro
-      - ./results:/app/results:ro
+      SECRET_KEY: ${SECRET_KEY:?Definissez SECRET_KEY dans .env}
+      STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
-      interval: 10s
-      retries: 5
+      importer:
+        condition: service_completed_successfully
+
+  m4:
+    build:
+      context: .
+      dockerfile: inventory_intelligence/Dockerfile
+    container_name: stock_m4
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SECRET_KEY: ${SECRET_KEY:?Definissez SECRET_KEY dans .env}
+      STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
+      M4_DEMAND_SOURCE: ${M4_DEMAND_SOURCE:-auto}
+    ports:
+      - "${M4_PORT:-8001}:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+      importer:
+        condition: service_completed_successfully
 
   ui:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    container_name: stock-manager-ui
+    container_name: stock_ui
     restart: unless-stopped
     environment:
-      STOCK_API_URL: http://api:8000
-      M4_API_URL: http://api:8000
+      STOCK_API_URL: ${DOCKER_STOCK_API_URL:-http://api:8000}
+      M4_API_URL: ${DOCKER_M4_API_URL:-http://m4:8001}
+      STOCK_REQUIRE_AUTH: ${STOCK_REQUIRE_AUTH:-true}
+      API_TIMEOUT_SECONDS: ${API_TIMEOUT_SECONDS:-15}
     ports:
       - "${UI_PORT:-8501}:8501"
     depends_on:
       api:
         condition: service_started
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=3)"
-      interval: 10s
-      retries: 5
+      m4:
+        condition: service_started
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: stock_pgadmin
+    env_file: .env
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+    ports:
+      - "5050:80"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

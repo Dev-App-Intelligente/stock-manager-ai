@@ -22,6 +22,8 @@ MESSAGES_CONTRAINTES = {
     "fournisseurs_nom_key": "Un fournisseur porte déjà ce nom.",
     "mouvements_id_produit_fkey": "Le produit indiqué n'existe pas.",
     "mouvements_id_utilisateur_fkey": "L'utilisateur indiqué n'existe pas.",
+    "utilisateurs_email_key": "Un utilisateur utilise déjà cet email.",
+    "journal_actions_id_utilisateur_fkey": "L'utilisateur indiqué n'existe pas.",
 }
 
 

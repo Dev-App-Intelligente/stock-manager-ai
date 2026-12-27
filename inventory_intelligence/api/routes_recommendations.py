@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, Response
 
+from inventory_intelligence.api.auth import AuthUser, get_current_user, require_permission
 from inventory_intelligence.api.deps import get_engine
 from inventory_intelligence.api.requests import (
     RecommendationRejection,
@@ -32,6 +33,7 @@ CSV_MEDIA_TYPE = "text/csv; charset=utf-8"
 def list_recommendations(
     status: RecommendationStatus | None = Query(default=None),
     supplier_id: str | None = Query(default=None),
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> list[Recommendation]:
     return engine.list_recommendations(status=status, supplier_id=supplier_id)
@@ -43,6 +45,7 @@ def list_recommendations(
     summary="Propositions regroupees par fournisseur (F19)",
 )
 def grouped_by_supplier(
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> list[SupplierOrderGroup]:
     return engine.grouped_recommendations()
@@ -56,6 +59,7 @@ def grouped_by_supplier(
 def export_csv(
     supplier_id: str | None = Query(default=None),
     include_decided: bool = Query(default=True),
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> Response:
     content = engine.export_recommendations_csv(
@@ -73,6 +77,7 @@ def export_csv(
 @router.get("/{recommendation_id}", response_model=Recommendation, summary="Detail d'une proposition")
 def get_recommendation(
     recommendation_id: str,
+    _user: AuthUser | None = Depends(get_current_user),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> Recommendation:
     return engine.get_recommendation(recommendation_id)
@@ -86,6 +91,7 @@ def get_recommendation(
 def validate_recommendation(
     recommendation_id: str,
     payload: RecommendationValidation | None = None,
+    user: AuthUser | None = Depends(require_permission("manage_recommendations")),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> Recommendation:
     payload = payload or RecommendationValidation()
@@ -94,6 +100,7 @@ def validate_recommendation(
         quantity=payload.quantity,
         order_date=payload.order_date,
         comment=payload.comment,
+        user_id=user.id if user else None,
     )
 
 
@@ -105,7 +112,10 @@ def validate_recommendation(
 def reject_recommendation(
     recommendation_id: str,
     payload: RecommendationRejection | None = None,
+    user: AuthUser | None = Depends(require_permission("manage_recommendations")),
     engine: StockIntelligenceEngine = Depends(get_engine),
 ) -> Recommendation:
     payload = payload or RecommendationRejection()
-    return engine.reject_recommendation(recommendation_id, payload.motif)
+    return engine.reject_recommendation(
+        recommendation_id, payload.motif, user_id=user.id if user else None
+    )

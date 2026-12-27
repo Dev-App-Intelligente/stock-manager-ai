@@ -132,7 +132,7 @@ refusé afin d'éviter les doublons.
 | Écarts de stock | 0 |
 | Références étrangères orphelines | 0 |
 
-Les données de démonstration sont conservées.
+Les données préexistantes sont conservées (utiliser `--reset-data` pour un import complet).
 
 Après import, la base testée contient :
 

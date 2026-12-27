@@ -86,8 +86,22 @@ def prepare_series(
         .astype(float)
     )
 
-    # Réindexation : les dates absentes représentent une demande nulle.
-    series = series.asfreq(freq).fillna(0.0)
+    # Réindexation journalière : les dates absentes représentent une demande
+    # nulle. Pour une fréquence agrégée (W, MS...), on SOMME ensuite les jours
+    # inclus — ``asfreq`` réindexerait au lieu d'agréger et écraserait la
+    # demande (ex. 6 jours sur 7 perdus en hebdomadaire, série vide en
+    # mensuel selon l'ancre).
+    daily = series.asfreq("D").fillna(0.0)
+    if freq == "D":
+        series = daily
+    else:
+        offset = pd.tseries.frequencies.to_offset(freq)
+        series = daily.resample(offset).sum()
+        if series.empty:
+            raise ValueError(
+                f"Aucune donnée après agrégation en fréquence {freq!r} "
+                f"(série vide)."
+            )
     series.index.name = "date"
 
     if flags is not None:
