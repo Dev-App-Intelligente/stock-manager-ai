@@ -9,10 +9,9 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     services:
-      # PostgreSQL réel, initialisé avec le schéma du dépôt (database/init/01_schema.sql).
-      # Les tests d'intégration M1 s'exécutent donc réellement dans le CI au
-      # lieu d'être ignorés. Aucun dataset n'est requis : ils sont autonomes
-      # (transactions annulées, fixtures auto-suffisantes).
+      # PostgreSQL réel. Le schéma est appliqué par l'étape Python ci-dessous
+      # après le checkout (un volume relatif dans services créerait des fichiers
+      # root-owned dans le workspace avant actions/checkout).
       postgres:
         image: postgres:16
         env:
@@ -26,8 +25,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
-        volumes:
-          - ./database/init:/docker-entrypoint-initdb.d:ro
     env:
       DATABASE_URL: postgresql://stock_user:stock_password@localhost:5433/stock_db
       STOCK_REQUIRE_AUTH: "false"
@@ -46,19 +43,23 @@ jobs:
             -r backend/requirements.txt \
             -r inventory_intelligence/requirements.txt \
             -r requirements-dev.txt
-      - name: Attendre PostgreSQL (schéma appliqué)
+      - name: Attendre PostgreSQL et appliquer le schéma
         run: |
           python - <<'PY'
           import os, time
+          from pathlib import Path
           import psycopg2
           url = os.environ["DATABASE_URL"]
+          schema = Path("database/init/01_schema.sql").read_text(encoding="utf-8")
           for attempt in range(30):
               try:
                   with psycopg2.connect(url, connect_timeout=2) as conn:
                       with conn.cursor() as cur:
-                          cur.execute("SELECT COUNT(*) FROM produits")
-                      conn.rollback()
-                  print("PostgreSQL prêt.")
+                          cur.execute("SELECT to_regclass('public.produits')")
+                          if cur.fetchone()[0] is None:
+                              cur.execute(schema)
+                      conn.commit()
+                  print("PostgreSQL prêt et schéma appliqué.")
                   break
               except Exception as exc:  # noqa: BLE001
                   time.sleep(2)
